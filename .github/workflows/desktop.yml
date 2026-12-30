@@ -1,22 +1,73 @@
 name: Desktop
 on:
   push:
-    branches: [develop]
+    branches: [develop, main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Keep all main merges in order while leaving PRs and development builds independent.
+concurrency:
+  group: desktop-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'release' || github.run_id }}
+  queue: max
+
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAIN_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.created }}
+        run: |
+          set -euo pipefail
+          publish=false
+          if [[ "$MAIN_PUSH" == true ]]; then
+            # A local merge has two parents. Squash and rebase merges have one.
+            if git rev-parse --verify -q HEAD^2 >/dev/null; then
+              publish=true
+            else
+              publish=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+                jq -r --arg sha "$GITHUB_SHA" 'any(.[]; .base.ref == "main" and .merged_at != null and .merge_commit_sha == $sha)')
+            fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          if [[ "$publish" == true || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            version=$(node scripts/release.ts version)
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+
   desktop:
+    needs: plan
     name: Electron on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-24.04]
+        include:
+          - { os: macos-latest, targets: '--mac --arm64 --x64' }
+          - { os: windows-latest, targets: '--win --x64' }
+          - { os: ubuntu-24.04, targets: '--linux --x64' }
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -26,6 +77,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Set the installer and application version
+        if: env.VERSION != ''
+        shell: bash
+        run: npm version "$VERSION" --no-git-tag-version --ignore-scripts --allow-same-version
       - name: Run unit and Electron tests
         if: runner.os != 'Linux'
         run: npm test
@@ -39,19 +94,64 @@ jobs:
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           xvfb-run -a env ELPHGRAM_TEST_DISPLAY=virtual npm test
       - name: Verify packaging
+        if: env.VERSION == ''
         run: npm run pack
-      - name: Build installers on manual runs
-        if: github.event_name == 'workflow_dispatch'
-        run: npm run dist
+      - name: Build installers
+        if: env.VERSION != ''
+        run: npm run dist -- ${{ matrix.targets }}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: github.event_name == 'workflow_dispatch'
+        if: env.VERSION != ''
         with:
-          name: elphgram-${{ matrix.os }}
+          name: elphgram-${{ env.VERSION }}-${{ matrix.os }}
           retention-days: 7
           if-no-files-found: error
+          compression-level: 0
+          overwrite: true
           path: |
             release/*.dmg
             release/*.exe
             release/*.deb
             release/*.AppImage
             release/*.pacman
+
+  release:
+    needs: [plan, desktop]
+    if: needs.plan.outputs.version != '' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Verify all six installers from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --pattern "elphgram-$VERSION-*" --dir artifacts
+          mkdir packages
+          mv artifacts/*/* packages/
+          node scripts/release.ts assets "$VERSION" packages
+          (cd packages && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: SHA256SUMS-${{ env.VERSION }}
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+          path: packages/SHA256SUMS
+      - name: Publish verified release for this merge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish.sh

@@ -1,9 +1,11 @@
 import {
-  app, BrowserWindow, dialog, nativeTheme, Notification,
+  app, BrowserWindow, dialog, nativeTheme, Notification, shell,
   type IpcMainEvent, type IpcMainInvokeEvent, type WebPreferences
 } from 'electron'
 import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { version } from '../../package.json'
 import { parseSettings, serverOrigin, type Settings, type SettingsPage, type SettingsState } from '../shared/settings'
 import { chatPage, trusted, unreadCount } from '../shared/site'
 import { connection } from './connection'
@@ -11,6 +13,8 @@ import { desktop, icon } from './desktop'
 import { profile, restrictNavigation } from './navigation'
 import { Notices } from './notices'
 import { readSettings, storeSettings } from './storage'
+import { installerSuffix } from '../shared/releases'
+import { Updates } from './updates'
 
 const appName = 'Elphgram Nova'
 const settingsFile = join(__dirname, 'settings', 'index.html')
@@ -27,6 +31,35 @@ let chrome: ReturnType<typeof desktop>
 let quitting = false
 let settings = readSettings()
 const notices = new Notices(icon)
+let updates: Updates
+
+function initUpdates() {
+  let packageType = ''
+  if (process.platform === 'linux' && app.isPackaged && !process.env.APPIMAGE) {
+    try {
+      packageType = readFileSync(join(process.resourcesPath, 'package-type'), 'utf8').trim()
+    } catch { /* Portable builds use AppImage. */ }
+  }
+  return new Updates({
+    current: version,
+    directory: join(app.getPath('userData'), 'updates'),
+    suffix: installerSuffix(process.platform, process.arch, packageType, Boolean(process.env.APPIMAGE)),
+    changed: state => {
+      if (quitting) return
+      if (panel && !panel.webContents.isDestroyed()) panel.webContents.send('settings:update-state', state)
+      if (state.status !== 'ready') return
+      const owner = panel ?? client
+      if (!owner || !owner.isVisible()) return
+      void dialog.showMessageBox(owner, {
+        type: 'info', message: 'Обновление Elphgram Nova ' + state.version + ' загружено',
+        detail: 'Контрольная сумма проверена. Откройте папку, чтобы установить обновление.',
+        buttons: ['Показать в папке', 'Позже'], defaultId: 0, cancelId: 1
+      }).then(({ response }) => {
+        if (response === 0 && !quitting) return updates.show(shell.showItemInFolder)
+      }).catch(() => { /* The owning window may have closed. */ })
+    }
+  })
+}
 
 function clientBackground() {
   if (settings.theme === 'mint') return '#0d1719'
@@ -52,7 +85,7 @@ function show() {
 function openSettings(page: SettingsPage = 'appearance') {
   const state = (): SettingsState => ({
     page: settings.server ? page : 'connection',
-    settings, notificationsSupported: Notification.isSupported()
+    settings, update: updates.state, notificationsSupported: Notification.isSupported()
   })
   if (panel) {
     panel.webContents.send('settings:update', state())
@@ -90,6 +123,7 @@ function openSettings(page: SettingsPage = 'appearance') {
     const old = settings
     settings = next
     applyAppearance()
+    if (old.autoUpdate && !next.autoUpdate) updates.cancel()
     if (client) {
       notices.update(client, old.notifications, next.notifications)
       client.webContents.setBackgroundThrottling(!next.notifications.enabled)
@@ -110,6 +144,14 @@ function openSettings(page: SettingsPage = 'appearance') {
   view.ipc.handle('settings:test', event => {
     local(event)
     return notices.check(settings.notifications)
+  })
+  view.ipc.handle('settings:check-update', event => {
+    local(event)
+    void updates.check()
+  })
+  view.ipc.handle('settings:show-update', event => {
+    local(event)
+    return updates.show(shell.showItemInFolder)
   })
   view.ipc.on('settings:close', event => {
     if (event.senderFrame === view.mainFrame && event.senderFrame?.url === localURL) win.close()
@@ -204,6 +246,7 @@ function connect() {
 
 function start() {
   app.setAppUserModelId('io.github.littlebuster.elphgram')
+  updates = initUpdates()
   chrome = desktop({
     show, settings: () => openSettings(), connection: () => openSettings('connection'),
     logout: () => {
@@ -226,9 +269,13 @@ function start() {
   nativeTheme.on('updated', () => client?.setBackgroundColor(clientBackground()))
   app.on('activate', show)
   app.on('second-instance', show)
-  app.on('before-quit', () => { quitting = true })
+  app.on('before-quit', () => {
+    quitting = true
+    updates.cancel()
+  })
   app.on('window-all-closed', () => app.quit())
   show()
+  if (settings.autoUpdate) void updates.check()
 }
 
 app.setName(appName)

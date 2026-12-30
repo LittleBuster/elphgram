@@ -1,5 +1,5 @@
 import { defaults, serverOrigin } from '../shared/settings'
-import type { Settings, SettingsPage, SettingsState, Theme, NotificationOptions } from '../shared/settings'
+import type { Settings, SettingsPage, SettingsState, Theme, NotificationOptions, UpdateState } from '../shared/settings'
 
 const api = window.elphgram
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -10,6 +10,9 @@ const previews = document.querySelectorAll<HTMLInputElement>('[name="preview"]')
 const font = byId<HTMLSelectElement>('font')
 const server = input('server')
 const test = byId<HTMLButtonElement>('test')
+const updateAction = byId<HTMLButtonElement>('update-action')
+const updateStatus = byId('update-status')
+const updateProgress = byId<HTMLProgressElement>('update-progress')
 const connect = byId<HTMLFormElement>('connect')
 const submit = connect.querySelector('button')!
 const done = byId<HTMLButtonElement>('done')
@@ -19,6 +22,7 @@ const main = document.querySelector('main')!
 
 let settings = defaults
 let saved = defaults
+let update: UpdateState
 let supported = true
 let testing = false
 let pending = Promise.resolve()
@@ -90,7 +94,57 @@ function render(value: Settings) {
   input('tray').checked = tray
   input('closeToTray').checked = tray && closeToTray
   input('closeToTray').disabled = !tray
+  input('autoUpdate').checked = value.autoUpdate
 }
+
+function renderUpdate(state: UpdateState) {
+  update = state
+  const { status, version, downloaded = 0, total = 0 } = state
+  const busy = status === 'checking' || status === 'downloading'
+  byId('update-version').textContent = 'Версия ' + state.current
+  updateAction.textContent = status === 'ready' ? 'Показать в папке' : 'Проверить'
+  updateAction.disabled = busy || status === 'unavailable'
+  updateProgress.hidden = !busy
+  updateStatus.classList.toggle('failed', status === 'error')
+  let amount = ''
+  if (status === 'downloading' && total > 0) {
+    updateProgress.max = total
+    updateProgress.value = downloaded
+    amount = Math.floor(updateProgress.position * 100) + ' %'
+  } else {
+    updateProgress.removeAttribute('value')
+    if (status === 'downloading' && downloaded > 0) {
+      amount = (downloaded / 1_000_000).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' МБ'
+    }
+  }
+  const messages = {
+    idle: state.message || 'Проверка ещё не выполнялась.',
+    checking: 'Проверяем обновления…',
+    current: 'Установлена последняя версия.',
+    downloading: (version ? 'Загрузка версии ' + version : 'Загрузка обновления') + (amount ? ' · ' + amount : '…'),
+    ready: version ? 'Версия ' + version + ' загружена.' : 'Обновление загружено.',
+    error: state.message || 'Не удалось получить обновление.',
+    unavailable: state.message || 'Обновления недоступны для этой сборки.'
+  }
+  updateStatus.textContent = messages[status]
+}
+
+updateAction.addEventListener('click', async () => {
+  const initial = update
+  updateAction.disabled = true
+  try {
+    if (initial.status === 'ready') await api.showUpdate()
+    else await api.checkUpdate()
+  } catch {
+    if (update !== initial) return
+    updateStatus.classList.add('failed')
+    updateStatus.textContent = initial.status === 'ready'
+      ? 'Не удалось открыть папку с обновлением.'
+      : 'Не удалось проверить обновления.'
+  } finally {
+    if (update === initial) updateAction.disabled = false
+  }
+})
 
 function load(state: SettingsState) {
   const welcome = !state.settings.server
@@ -100,6 +154,7 @@ function load(state: SettingsState) {
   document.title = welcome ? 'Подключение к Elphgram Nova' : 'Настройки Elphgram Nova'
   header.hidden = footer.hidden = welcome
   byId('tray-settings').hidden = welcome
+  byId('update-settings').hidden = welcome
   byId('server-help').hidden = welcome
   byId('connection').setAttribute('role', welcome ? 'region' : 'tabpanel')
   byId('intro-text').textContent = welcome
@@ -114,6 +169,7 @@ function load(state: SettingsState) {
   supported = state.notificationsSupported
   saved = state.settings
   render(saved)
+  renderUpdate(state.update)
   selectPage(page)
   if (page === 'connection') server.focus()
   if (changeServer) server.select()
@@ -154,6 +210,7 @@ main.addEventListener('change', event => {
       meetings: input('meetings').checked, foreground: input('foreground').checked,
       preview: Number(preview.value) as NotificationOptions['preview']
     },
+    autoUpdate: input('autoUpdate').checked,
     tray: input('tray').checked,
     closeToTray: input('tray').checked && input('closeToTray').checked
   })
@@ -225,6 +282,7 @@ async function initialize() {
     document.body.inert = false
     load(state)
     api.subscribe(load)
+    api.subscribeUpdate(renderUpdate)
   } catch {
     document.body.inert = false
     header.hidden = true

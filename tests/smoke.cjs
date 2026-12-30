@@ -6,6 +6,15 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
+const { version } = require('../package.json')
+
+// Keep both the startup check and the manual check offline.
+let updateChecks = 0
+globalThis.fetch = async url => {
+  assert.equal(url, 'https://api.github.com/repos/LittleBuster/elphgram/releases/latest')
+  updateChecks++
+  return new Response(null, { status: 404 })
+}
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'elphgram-smoke-'))
 app.setPath('userData', profile)
@@ -75,6 +84,8 @@ async function test() {
   assert.equal(await js(panel, 'document.body.classList.contains("welcome") && document.querySelector("header").hidden'), true)
   assert.equal(await js(panel, 'document.querySelector("[role=tab][aria-selected=true]").id'), 'connection-tab')
   assert.equal(await js(panel, 'document.documentElement.dataset.theme'), 'dark')
+  assert.equal(updateChecks, 1)
+  assert.equal(await js(panel, 'document.getElementById("update-settings").hidden'), true)
   await js(panel, 'document.getElementById("tray").click()')
   await js(panel, 'document.getElementById("server").value = "https://example.test/web/"; document.getElementById("connect").requestSubmit()')
   const win = await waitFor(() => windows().find(w => w.webContents.getURL() === origin + '/web/'), 'connection')
@@ -145,6 +156,16 @@ async function test() {
   assert.equal(await js(picker, 'document.getElementById("server").value'), origin)
   assert.equal(await js(picker, 'document.getElementById("server").selectionStart'), 0)
   assert.equal(await js(picker, 'document.getElementById("server").selectionEnd'), origin.length)
+  assert.equal(await js(picker, 'document.getElementById("update-version").textContent'), 'Версия ' + version)
+  assert.equal(await js(picker, 'document.getElementById("autoUpdate").checked'), true)
+  await js(picker, 'document.getElementById("autoUpdate").click()')
+  await waitFor(() => js(picker, 'window.elphgram.read().then(state => !state.settings.autoUpdate)'), 'update switch')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(profile, 'elphgram.json'), 'utf8')).autoUpdate, false)
+  await js(picker, 'document.getElementById("update-action").click()')
+  await waitFor(() => updateChecks === 2, 'manual update check')
+  await waitFor(() => js(picker, 'document.getElementById("update-status").textContent === "Стабильных выпусков пока нет." && !document.getElementById("update-action").disabled'), 'no release yet')
+  assert.equal(await js(picker, 'document.getElementById("server").value'), origin)
+  console.log('OK Startup and manual updates, opt-out and no published versions')
   await js(picker, 'document.querySelector("[name=theme][value=light]").click()')
   await waitFor(() => js(win, 'document.documentElement.dataset.macTheme === "light"'), 'light theme')
   await win.loadURL(origin + '/web/')

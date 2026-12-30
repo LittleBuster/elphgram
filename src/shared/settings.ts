@@ -19,6 +19,7 @@ export interface NotificationOptions {
 
 export interface Settings {
   server: string
+  autoUpdate: boolean
   theme: Theme
   layout: ChatLayout
   notifications: NotificationOptions
@@ -26,14 +27,25 @@ export interface Settings {
   closeToTray: boolean
 }
 
+export interface UpdateState {
+  status: 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'error' | 'unavailable'
+  current: string
+  version?: string
+  downloaded?: number
+  total?: number
+  message?: string
+}
+
 export interface SettingsState {
   settings: Settings
+  update: UpdateState
   page: SettingsPage
   notificationsSupported: boolean
 }
 
 export const defaults: Settings = {
   server: '',
+  autoUpdate: true,
   theme: 'dark',
   layout: { enabled: true, compact: false, pattern: true, labels: true, font: 14 },
   notifications: { enabled: true, sound: true, foreground: true, meetings: true, preview: 1 },
@@ -73,6 +85,7 @@ export function parseSettings(raw: unknown): Settings {
   const { preview } = alerts
   return {
     server: serverOrigin(value.server),
+    autoUpdate: boolean(value.autoUpdate, defaults.autoUpdate),
     theme: theme === 'mint' || theme === 'system' || theme === 'light' ? theme : 'dark',
     layout: {
       enabled: boolean(layout.enabled, defaults.layout.enabled),
