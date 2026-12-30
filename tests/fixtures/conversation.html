@@ -169,7 +169,7 @@ function check(ok, label) {
 }
 
 const logout = outer('#logout-dialog')
-outer('app-contact-avatar').onclick = () => requestAnimationFrame(() => {
+outer('app-contact-avatar').onclick = () => setTimeout(() => {
   if (logout.open || outer('app-user-profile')) return
   const profile = document.createElement('app-user-profile')
   profile.innerHTML = '<div class="logout-menu-item">Выйти</div>'
@@ -178,7 +178,7 @@ outer('app-contact-avatar').onclick = () => requestAnimationFrame(() => {
     logout.showModal()
   }
   document.body.append(profile)
-})
+}, 10)
 outer('#cancel-logout').onclick = () => logout.close()
 outer('#accept-logout').onclick = () => {
   logout.close()

@@ -37,7 +37,7 @@ jobs:
           node -e "require('electron')"
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
-          xvfb-run -a npm test
+          xvfb-run -a env ELPHGRAM_TEST_DISPLAY=virtual npm test
       - name: Verify packaging
         run: npm run pack
       - name: Build installers on manual runs

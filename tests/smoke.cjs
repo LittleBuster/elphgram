@@ -10,10 +10,12 @@ const { setTimeout: delay } = require('node:timers/promises')
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'elphgram-smoke-'))
 app.setPath('userData', profile)
 app.setPath('sessionData', profile)
-// Keep real rendering active for layout checks without showing or focusing test windows.
+// Only map test windows on a dedicated virtual display. Hidden windows on
+// Linux can be limited to a single animation frame per second.
+const virtualDisplay = process.platform === 'linux' && process.env.ELPHGRAM_TEST_DISPLAY === 'virtual'
 if (process.platform === 'darwin') app.setActivationPolicy('prohibited')
 app.on('browser-window-created', (_event, win) => {
-  win.show = win.showInactive = win.focus = () => {}
+  if (!virtualDisplay) win.show = win.showInactive = win.focus = () => {}
   win.webContents.setBackgroundThrottling(false)
 })
 const html = fs.readFileSync(path.join(__dirname, 'fixtures/conversation.html'), 'utf8')
@@ -141,7 +143,7 @@ async function test() {
   await win.loadURL(origin + '/web/')
   assert.deepEqual(await js(win, 'window.firstPaint'), ['false', 'rgb(255, 255, 255)', 'block'])
   assert.equal(win.getBackgroundColor().toLowerCase(), '#ffffff')
-  assert.ok(windows().every(w => !w.isVisible()))
+  if (!virtualDisplay) assert.ok(windows().every(w => !w.isVisible()))
   assert.deepEqual(errors, [])
   console.log('OK Live preferences, disabling alerts and separate sign-in page')
 }
