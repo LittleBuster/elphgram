@@ -1,0 +1,33 @@
+{
+  "name": "elphgram",
+  "productName": "Elphgram Nova",
+  "version": "2.0.0-dev.1",
+  "description": "Cross-platform desktop client for Elph Nova",
+  "author": "LittleBuster",
+  "homepage": "https://github.com/LittleBuster/elphgram",
+  "repository": "github:LittleBuster/elphgram",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "dist/main.cjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test tests/*.test.ts && npm run smoke",
+    "smoke": "electron tests/smoke.cjs",
+    "pack": "npm run build && electron-builder --dir --publish never",
+    "dist": "npm run build && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  },
+  "type": "module",
+  "desktopName": "elphgram.desktop"
+}

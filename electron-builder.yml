@@ -1,0 +1,35 @@
+appId: io.github.littlebuster.elphgram
+productName: Elphgram Nova
+artifactName: 'elphgram-${version}-${os}-${arch}.${ext}'
+directories:
+  output: release
+files:
+  - dist/**/*
+  - package.json
+asar: true
+npmRebuild: false
+mac:
+  category: public.app-category.social-networking
+  icon: assets/icon.icns
+  identity: '-'
+  target: dmg
+  extendInfo:
+    NSMicrophoneUsageDescription: Для звонков и голосовых сообщений в Elphgram Nova.
+    NSCameraUsageDescription: Для видеозвонков в Elphgram Nova.
+win:
+  icon: assets/icon.ico
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+linux:
+  icon: assets/icon.png
+  syncDesktopName: true
+  executableName: elphgram
+  category: InstantMessaging
+  maintainer: LittleBuster
+  target:
+    - AppImage
+    - deb
+    - pacman

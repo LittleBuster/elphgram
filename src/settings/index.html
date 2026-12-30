@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Настройки Elphgram Nova</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./index.js"></script>
+</head>
+<body inert>
+  <svg width="0" height="0" aria-hidden="true">
+    <defs>
+      <g id="chat">
+        <rect width="112" height="68" fill="var(--wall)"/>
+        <path d="M0 0h38v68H0zM38 0h74v14H38z" fill="var(--sidebar)"/>
+        <rect x="4" y="5" width="30" height="5" rx="2.5" fill="var(--incoming)"/>
+        <rect y="15" width="38" height="17" fill="var(--selected)"/>
+        <circle cx="10" cy="23.5" r="5" fill="var(--tint)"/>
+        <circle cx="10" cy="40" r="5" fill="#dc8d66"/>
+        <circle cx="10" cy="56" r="5" fill="#8e81d5"/>
+        <path d="M19 22h12m-12 16h9m-9 16h11M46 7h20" stroke="var(--line)" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M19 26h8m-8 16h12m-12 16h9" stroke="var(--line)" opacity=".55" stroke-width="2" stroke-linecap="round"/>
+        <rect x="44" y="20" width="40" height="11" rx="5" fill="var(--incoming)"/>
+        <rect x="62" y="35" width="44" height="11" rx="5" fill="var(--outgoing)"/>
+        <rect x="44" y="50" width="27" height="11" rx="5" fill="var(--incoming)"/>
+      </g>
+      <clipPath id="half"><path d="M0 0h73L39 68H0z"/></clipPath>
+    </defs>
+  </svg>
+
+  <header>
+    <div role="tablist" aria-label="Раздел настроек">
+      <button role="tab" id="appearance-tab" aria-controls="appearance" aria-selected="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8m-4-4v4M7 8h5"/></svg>
+        Оформление
+      </button>
+      <button role="tab" id="notifications-tab" aria-controls="notifications" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 10a6.5 6.5 0 1 1 13 0c0 5 2 5 2 7H3.5c0-2 2-2 2-7ZM10 20a2.5 2.5 0 0 0 4 0M12 2v1.5"/></svg>
+        Уведомления
+      </button>
+      <button role="tab" id="connection-tab" aria-controls="connection" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.2M7 17.5h.2M15 6.5h2M15 17.5h2"/></svg>
+        Подключение
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section id="appearance" role="tabpanel" aria-labelledby="appearance-tab">
+      <h2 id="theme-label">Тема</h2>
+      <div class="themes" role="radiogroup" aria-labelledby="theme-label">
+        <label><input type="radio" name="theme" value="dark" checked>
+          <svg viewBox="0 0 112 68" aria-hidden="true"><use href="#chat"/></svg>Тёмная
+        </label>
+        <label><input type="radio" name="theme" value="mint">
+          <svg viewBox="0 0 112 68" aria-hidden="true"><use class="mint" href="#chat"/></svg>Тёмная мята
+        </label>
+        <label><input type="radio" name="theme" value="light">
+          <svg viewBox="0 0 112 68" aria-hidden="true"><use class="light" href="#chat"/></svg>Светлая
+        </label>
+        <label><input type="radio" name="theme" value="system">
+          <svg viewBox="0 0 112 68" aria-hidden="true"><use href="#chat"/><use class="light" href="#chat" clip-path="url(#half)"/></svg>Системная
+        </label>
+      </div>
+      <h2>Чаты</h2>
+      <div class="group">
+        <label>Оформление Elphgram Nova<input type="checkbox" role="switch" id="layout"></label>
+        <label>Компактный список чатов<input type="checkbox" role="switch" id="compact"></label>
+        <label>Подписи папок<input type="checkbox" role="switch" id="labels"></label>
+        <label>Узор на фоне<input type="checkbox" role="switch" id="pattern"></label>
+        <label>Размер текста сообщений
+          <select id="font">
+            <option>13</option><option>14</option><option>15</option>
+            <option>16</option><option>17</option><option>18</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section id="notifications" role="tabpanel" aria-labelledby="notifications-tab" hidden>
+      <h2>Уведомления</h2>
+      <div class="group">
+        <label>Системные уведомления<input type="checkbox" role="switch" id="alerts"></label>
+        <label>Звук сообщений<input type="checkbox" role="switch" id="sound"></label>
+        <label>Показывать при активном окне<input type="checkbox" role="switch" id="foreground"></label>
+        <label>Звонки и встречи<input type="checkbox" role="switch" id="meetings"></label>
+      </div>
+      <h2 id="preview-label">Предпросмотр</h2>
+      <div class="previews" role="radiogroup" aria-labelledby="preview-label">
+        <label><input type="radio" name="preview" value="0">Имя и текст</label>
+        <label><input type="radio" name="preview" value="1">Только имя</label>
+        <label><input type="radio" name="preview" value="2">Скрыть всё</label>
+      </div>
+      <div class="example" aria-label="Пример уведомления">
+        <img src="../assets/icon.png" width="42" height="42" alt="">
+        <div><strong id="sample-name"></strong><p id="sample-text"></p></div>
+        <span>сейчас</span>
+      </div>
+      <p class="hint" id="test-result" role="status"></p>
+    </section>
+
+    <section id="connection" role="tabpanel" aria-labelledby="connection-tab" hidden>
+      <div class="intro">
+        <img src="../assets/icon.png" width="60" height="60" alt="">
+        <div>
+          <h1>Elphgram Nova</h1>
+          <p id="intro-text"></p>
+        </div>
+      </div>
+      <form id="connect" novalidate>
+        <h2><label for="server">Адрес сервера Elph</label></h2>
+        <div class="address">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>
+          <input id="server" type="url" autocomplete="off" spellcheck="false" placeholder="https://chat.example.org" aria-describedby="server-help server-error" required>
+          <button type="submit" class="primary">Подключиться</button>
+        </div>
+        <p id="server-error" role="alert"></p>
+        <p class="hint" id="server-help">Укажите HTTPS-адрес с /web/ или без него. Логин и пароль вводятся на странице входа Elph.</p>
+      </form>
+      <h2>Системный трей</h2>
+      <div class="group">
+        <label>Показывать значок в трее<input type="checkbox" role="switch" id="tray"></label>
+        <label>Сворачивать в трей при закрытии окна<input type="checkbox" role="switch" id="closeToTray"></label>
+      </div>
+    </section>
+  </main>
+  <p id="error" role="alert"></p>
+  <footer>
+    <button id="reset">Восстановить вид чатов</button>
+    <button id="test" hidden>Проверить</button>
+    <button id="done" class="primary">Готово</button>
+  </footer>
+</body>
+</html>

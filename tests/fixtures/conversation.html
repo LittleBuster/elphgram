@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Nova · Локальная проверка</title>
+<style>
+  * { box-sizing: border-box }
+  html, body, app-root, app-main, .main, .main__route, app-chat-container, app-chat,
+  .main__sidebar, pui-sidebar-content, app-sidebar { display: block; height: 100%; margin: 0 }
+  .main { display: flex }
+  .main__sidebar { width: 56px; overflow: hidden }
+  .main__route { flex: 1; min-width: 0 }
+  .sidebar, .sidebar__section, .sidebar__section-buttons { display: flex; flex-direction: column; align-items: center }
+  .sidebar { height: 100%; justify-content: space-between }
+  .sidebar__section-avatar { display: flex }
+  .sidebar button, app-contact-avatar { display: block; height: 40px; width: 40px }
+</style>
+<body>
+<app-root><app-main><pui-layout class="main">
+  <pui-sidebar class="main__sidebar"><pui-sidebar-content><app-sidebar>
+    <div class="sidebar">
+      <div class="sidebar__section">
+        <div class="sidebar__section-avatar"><app-contact-avatar>Я</app-contact-avatar></div>
+        <div class="sidebar__section-buttons">
+          <app-sidebar-button text="Messages"><button icon="chats"></button></app-sidebar-button>
+          <app-sidebar-button text="Calls"><button icon="phone"></button></app-sidebar-button>
+          <button icon="persons"></button>
+        </div>
+      </div>
+      <div class="sidebar__section">
+        <div class="sidebar__section-buttons">
+          <app-sidebar-button text="Settings"><button icon="settings"></button></app-sidebar-button>
+        </div>
+      </div>
+    </div>
+  </app-sidebar></pui-sidebar-content></pui-sidebar>
+  <div class="main__route">
+    <app-chat-container><app-chat><el-main puitheme="light"></el-main></app-chat></app-chat-container>
+  </div>
+</pui-layout></app-main></app-root>
+
+<template id="chat">
+  <!-- Stand-ins for Nova's own layout. The application supplies the theme and extra controls. -->
+  <style>
+    :host { display: flex; height: 100%; font: 14px/1.35 system-ui; background: var(--pui-color-bg, white) }
+    * { box-sizing: border-box; min-width: 0 }
+    button, input, textarea { font: inherit; border: 0; padding: 0 }
+    button { width: 30px; height: 30px }
+    el-navigation-panel, .navigation-right-side, el-header, .message-input-row, .input-message-line,
+    .textarea-area, .textarea-inside-icons, el-format-bar { display: flex }
+    el-navigation-panel { flex: 0 0 clamp(265px,32vw,390px) }
+    .navigation-left-side { width: var(--left-side-width,96px) }
+    .navigation-right-side { width: calc(100% - var(--left-side-width,96px)) }
+    .rooms, app-rooms-virtuallist, el-chat, .content, el-chat-messages-feed, .message-form-container,
+    .message-input { display: flex; flex-direction: column; min-height: 0 }
+    .rooms, app-rooms-virtuallist, el-chat, .content, el-chat-messages-feed, .scroll-container,
+    .message-input, .textarea-area, el-simple-filter { flex: 1 }
+    el-header, el-chat-header { flex: none; height: 64px }
+    el-header input { width: 100% }
+    app-rooms-virtuallist, .chat-list, .virtual-inner { position: relative }
+    .chat-list { flex: 1; contain: strict; overflow: auto }
+    .cdk-virtual-scroll-content-wrapper { position: absolute; inset: 0 0 auto; contain: content }
+    .overlay-scrollbar { position: absolute; top: 4px; bottom: 4px; width: 6px; right: 4px }
+    .overlay-scrollbar-thumb { height: 40px }
+    el-chat-card { display: block; height: 64px }
+    .scroll-container { overflow: auto }
+    .virtual-inner { overflow: clip }
+    .msg-wrap { position: absolute; inset: 0 0 auto }
+    el-chat-message, .msg-time { display: block }
+    .msg-text { font-size: 15px; line-height: 1.45 }
+    .plain-text { position: absolute; visibility: hidden }
+    el-chat-textarea { display: block; flex: none }
+    .message-form-wrapper { position: relative; padding: 8px }
+    el-tag-clues-panel { position: absolute; left: 0; width: 100%; transform: translateY(-100%); margin-top: -2px; border: 2px solid }
+    .message-form-container { padding: 16px; border: 1px solid }
+    .input-message-line { align-items: flex-end; width: 100%; gap: 8px }
+    .textarea-area { position: relative; padding: 5px 12px; border: 1px solid }
+    .chat-textarea { resize: none; margin-right: -80px; padding-right: 64px }
+  </style>
+  <el-navigation-panel>
+    <div class="navigation-left-side">
+      <el-folders-list><div class="folders-list">
+        <div class="folder-element active"><span class="folder-element__name">Все чаты</span></div>
+        <div class="folder-element"><span class="folder-element__name">Группы</span><el-unread-counter-badge>3</el-unread-counter-badge></div>
+      </div></el-folders-list>
+    </div>
+    <div class="navigation-right-side"><div class="rooms">
+      <el-header><el-simple-filter><input placeholder="Поиск"></el-simple-filter><button class="add-btn">+</button></el-header>
+      <app-rooms-virtuallist>
+        <cdk-virtual-scroll-viewport class="chat-list" appOverflowScroll>
+          <div class="cdk-virtual-scroll-content-wrapper">
+            <el-chat-card class="active-room"><div class="chat"><span class="name-text">Чат 0</span></div></el-chat-card>
+          </div>
+        </cdk-virtual-scroll-viewport>
+        <div class="overlay-scrollbar"><div class="overlay-scrollbar-thumb"></div></div>
+      </app-rooms-virtuallist>
+    </div></div>
+  </el-navigation-panel>
+  <el-chat>
+    <el-chat-header>Чат 0</el-chat-header>
+    <div class="content">
+      <el-chat-messages-feed>
+        <div class="scroll-container">
+          <div class="virtual-inner">
+            <el-chat-message><div class="msg-default"><div class="msg-text">Входящее сообщение</div></div></el-chat-message>
+            <el-chat-message><div class="msg-default from-current-user"><div class="msg-text">Исходящее сообщение</div></div></el-chat-message>
+          </div>
+          <span class="msg-text plain-text"></span>
+        </div>
+      </el-chat-messages-feed>
+      <el-chat-textarea><div class="message-form-wrapper">
+        <el-tag-clues-panel></el-tag-clues-panel>
+        <form class="message-form-container">
+          <div class="message-input-row"><div class="message-input">
+            <section class="input-message-line">
+              <div class="textarea-area">
+                <textarea class="chat-textarea" rows="1" placeholder="Сообщение"></textarea>
+                <div class="textarea-inside-icons">
+                  <button type="button" class="attach-file-btn">+</button>
+                  <button type="button" icon="face-smile">☺</button>
+                </div>
+              </div>
+              <button type="button" class="send-btn" puiIconButton tone="accent" icon="send">↑</button>
+            </section>
+            <el-format-bar><button type="button">B</button></el-format-bar>
+          </div></div>
+        </form>
+      </div></el-chat-textarea>
+    </div>
+  </el-chat>
+</template>
+<script type="module">
+const scope = document.querySelector('el-main').attachShadow({ mode: 'open' })
+scope.append(document.querySelector('#chat').content.cloneNode(true))
+const node = selector => scope.querySelector(selector)
+const outer = selector => document.querySelector(selector)
+const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+function check(ok, label) {
+  if (!ok) throw new Error(label)
+}
+
+function checkMenu() {
+  const menu = node('.mac-menu')
+  const scrim = outer('.mac-scrim')
+  const closed = () => menu.getAttribute('aria-expanded') === 'false' && scrim.hidden
+  const left = () => node('.navigation-right-side').getBoundingClientRect().left
+  check(menu && scrim && closed() && !node('el-folders-list').offsetWidth && left() === 0, 'Closed drawer takes space')
+  check(menu.offsetWidth && menu.getBoundingClientRect().right <= node('el-simple-filter').getBoundingClientRect().left,
+    'Menu overlaps search')
+  menu.click()
+  for (const element of [outer('.sidebar'), scrim]) element.getAnimations().forEach(animation => animation.finish())
+  check(!scrim.hidden && menu.getAttribute('aria-expanded') === 'true' && left() === 0 &&
+    document.elementFromPoint(innerWidth - 2, innerHeight / 2) === scrim, 'Drawer does not overlay the list')
+  check(outer('.mac-preferences')?.offsetWidth && outer('[text=Settings] button').dataset.macCaption === 'Настройки Nova',
+    'App and Nova settings must remain distinct')
+  check(outer('.mac-folders [aria-current]')?.textContent === 'Все чаты' &&
+    outer('.mac-folders small')?.textContent === '3', 'Folder selection or counter missing')
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  check(closed() && scope.activeElement === menu, 'Escape must close drawer and restore focus')
+  menu.click()
+  const folder = node('.folders-list .folder-element:nth-child(2)')
+  let hits = 0
+  const count = () => hits++
+  folder.addEventListener('click', count)
+  outer('.mac-folders button:nth-child(2)').click()
+  folder.removeEventListener('click', count)
+  check(hits === 1 && closed(), 'Folder action must fire once and close drawer')
+  menu.click()
+  scrim.click()
+  check(closed(), 'Outside click did not close drawer')
+}
+
+function checkComposer() {
+  const wrapper = node('.message-form-wrapper')
+  const input = node('textarea')
+  const button = node('.mac-format-toggle')
+  const toolbar = node('el-format-bar')
+  const send = node('.send-btn')
+  const base = wrapper.offsetHeight
+  const hints = node('el-tag-clues-panel')
+  check(button?.type === 'button' && scope.querySelectorAll('.mac-format-toggle').length === 1,
+    'Missing or duplicate format toggle')
+  check(base >= 50 && base <= 54 && !toolbar.offsetHeight && !hints.offsetHeight, 'Composer is not single-line')
+  const controls = [node('.attach-file-btn'), input, button, node('[icon="face-smile"]'), send]
+  const rects = controls.map(control => control.getBoundingClientRect())
+  check(rects.every((r, i) => r.width && r.height && (!i || rects[i-1].right <= r.left + 1)), 'Overlapping controls')
+  const hint = document.createElement('div')
+  const reply = document.createElement('el-action-message-panel')
+  const files = document.createElement('app-add-files-list')
+  try {
+    hint.className = 'tag-menu'
+    hint.textContent = '@test'
+    hints.append(hint)
+    check(hints.offsetHeight && hints.getBoundingClientRect().bottom <= wrapper.getBoundingClientRect().top &&
+      wrapper.offsetHeight === base, 'Mentions cover composer')
+    hint.remove()
+    button.click()
+    check(toolbar.offsetHeight && button.getAttribute('aria-expanded') === 'true' && wrapper.offsetHeight > base,
+      'Formatting did not open')
+    button.click()
+    check(!toolbar.offsetHeight && button.getAttribute('aria-expanded') === 'false' && wrapper.offsetHeight === base,
+      'Formatting did not close')
+    check(controls.every(control => wrapper.contains(control)) && send.disabled && input.value === 'Черновик' &&
+      input.selectionStart === 1 && input.selectionEnd === 5, 'Draft, selection or native controls changed')
+    input.value = 'Раз\nДва\nТри'
+    input.style.height = '66px'
+    const multi = wrapper.offsetHeight
+    check(multi >= base + 28 && input.offsetHeight === 66, 'Multiline input clipped')
+    reply.textContent = 'Ответ'
+    files.textContent = 'Вложение'
+    node('form').prepend(reply, files)
+    check(reply.offsetHeight && files.offsetHeight && wrapper.offsetHeight > multi, 'Reply or attachment hidden')
+  } finally {
+    hint.remove()
+    reply.remove()
+    files.remove()
+    input.style.removeProperty('height')
+    if (button.getAttribute('aria-expanded') === 'true') button.click()
+  }
+}
+
+async function checkRooms() {
+  const list = node('.chat-list')
+  const wrapper = node('.cdk-virtual-scroll-content-wrapper')
+  const original = wrapper.firstElementChild
+  const size = original.offsetHeight
+  check(size === 64 && list.clientHeight > 0, 'Invalid virtual row or viewport height')
+  check(getComputedStyle(list).overflowAnchor === 'none', 'Chat list has native scroll anchoring')
+  check(getComputedStyle(list).scrollbarWidth === 'none' && node('.overlay-scrollbar-thumb').offsetWidth,
+    'Missing or duplicate scrollbar')
+  const capacity = Math.ceil(list.clientHeight / size) + 8
+  const count = capacity + 100
+  const spacer = document.createElement('div')
+  spacer.className = 'cdk-virtual-scroll-spacer'
+  spacer.style.height = count * size + 'px'
+  const row = index => {
+    const card = original.cloneNode(true)
+    card.classList.remove('active-room')
+    card.querySelector('.name-text').textContent = 'Чат ' + index
+    return card
+  }
+  const move = start => { wrapper.style.transform = 'translateY(' + start * size + 'px)' }
+  function render(start) {
+    wrapper.replaceChildren(...Array.from({ length: capacity }, (_, i) => row(start + i)))
+    move(start)
+  }
+  try {
+    list.append(spacer)
+    let start = count - capacity
+    render(start)
+    list.scrollTop = list.scrollHeight - list.clientHeight
+    await frame()
+    const end = list.scrollTop
+    check(end >= 100 * size, 'Chat list bottom unreachable')
+    const target = end - 2 * size
+    list.scrollTop = target
+    await frame()
+    // CDK prepends rows in batches before applying the new wrapper offset.
+    for (let i = 0; i < 2; i++) {
+      wrapper.lastElementChild.remove()
+      wrapper.prepend(row(--start))
+      await frame()
+    }
+    move(start)
+    await frame()
+    check(Math.abs(list.scrollTop - target) <= 1, 'Upward list scroll rebounded')
+    while (list.scrollTop > 0) {
+      const previous = list.scrollTop
+      list.scrollTop = Math.max(0, previous - size * 8)
+      render(Math.max(0, Math.floor(list.scrollTop / size) - 2))
+      check(list.scrollTop < previous, 'List stuck while scrolling up')
+    }
+    await frame()
+    const top = wrapper.firstElementChild.getBoundingClientRect().top
+    check(!list.scrollTop && Math.abs(top - list.getBoundingClientRect().top) <= 1, 'First chat unreachable')
+  } finally {
+    list.scrollTop = 0
+    wrapper.style.removeProperty('transform')
+    wrapper.replaceChildren(original)
+    spacer.remove()
+  }
+}
+
+async function checkHistory() {
+  const list = node('.scroll-container')
+  const inner = node('.virtual-inner')
+  const saved = [...inner.childNodes]
+  check(list.clientHeight > 0 && getComputedStyle(list).overflowAnchor === 'none', 'Invalid feed viewport')
+  const wheel = deltaY => check(list.dispatchEvent(new WheelEvent('wheel', {
+    deltaY, bubbles: true, composed: true, cancelable: true
+  })), 'Native wheel cancelled')
+  const rows = Array.from({ length: Math.ceil(list.clientHeight / 56) + 16 }, () => {
+    const row = document.createElement('div')
+    row.className = 'msg-wrap'
+    row.innerHTML = '<el-chat-message><div class="user-info">Автор</div><div class="msg-text">Текст</div><time class="msg-time">12:00</time></el-chat-message>'
+    return row
+  })
+  const media = document.createElement('div')
+  rows[0].firstChild.append(media)
+  let prefix = 640
+  function render() {
+    let y = prefix
+    for (const row of rows) {
+      row.style.transform = 'translateY(' + y + 'px)'
+      y += row.offsetHeight
+    }
+    inner.style.height = y + 'px'
+  }
+  try {
+    inner.replaceChildren(...rows)
+    const text = node('el-chat-message .msg-text')
+    check(text.offsetHeight === 20 && getComputedStyle(text).font === getComputedStyle(node('.plain-text')).font,
+      'Message height estimator mismatch')
+    render()
+    list.scrollTop = prefix + 320
+    await frame()
+    const screenY = () => rows[6].getBoundingClientRect().top
+    const initial = screenY()
+    wheel(-32)
+    list.scrollTop -= 32
+    await frame()
+    const y = screenY()
+    check(Math.abs(y - initial - 32) <= 1, 'Upward feed scroll lost')
+    // Nova offsets the viewport when it prepends an older page.
+    wheel(-12)
+    prefix += 1800
+    render()
+    list.scrollTop += 1800
+    await frame()
+    check(Math.abs(screenY() - y) <= 1, 'Pagination moved the visible message')
+    // A media measurement above the viewport and an overlapping correction.
+    wheel(-8)
+    media.style.height = '83px'
+    render()
+    list.scrollTop += 83 + 11
+    await frame()
+    check(Math.abs(screenY() - y) <= 1, 'Feed jumped backward after media loaded')
+    wheel(-8)
+    media.style.height = '72px'
+    render()
+    await frame()
+    check(Math.abs(screenY() - y) <= 1, 'Late media shrink moved the feed')
+    wheel(20)
+    const before = list.scrollTop
+    media.style.height = '79px'
+    render()
+    list.scrollTop += 7 + 20
+    await frame()
+    check(list.scrollTop === before + 27, 'Feed direction change blocked')
+  } finally {
+    wheel(1)
+    list.scrollTop = 0
+    inner.style.removeProperty('height')
+    inner.replaceChildren(...saved)
+  }
+}
+
+window.checkConversation = async function () {
+  await frame()
+  check(scope.host.getAttribute('puitheme') === 'dark' &&
+    getComputedStyle(node('.active-room')).backgroundColor === 'rgb(44, 64, 91)' &&
+    getComputedStyle(node('.msg-default')).backgroundColor === 'rgb(41, 44, 50)' &&
+    getComputedStyle(node('.msg-default.from-current-user')).backgroundColor === 'rgb(48, 78, 112)',
+    'Graphite theme did not reach chat')
+  const input = node('textarea')
+  const send = node('.send-btn')
+  const { value, selectionStart, selectionEnd } = input
+  const disabled = send.disabled
+  try {
+    input.value = 'Черновик'
+    input.setSelectionRange(1, 5)
+    send.disabled = true
+    checkMenu()
+    await checkRooms()
+    await checkHistory()
+    checkComposer()
+    return 'ok'
+  } finally {
+    input.value = value
+    input.setSelectionRange(selectionStart, selectionEnd)
+    send.disabled = disabled
+  }
+}
+</script>
+</body>
+</html>
