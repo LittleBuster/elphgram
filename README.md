@@ -192,7 +192,7 @@ npm start
 | Arch Linux | `npm run dist -- --linux pacman --x64` | Пакет для `pacman -U` |
 | Другие дистрибутивы x86-64 с поддержкой AppImage | `npm run dist -- --linux AppImage --x64` | AppImage |
 
-Для проверки интерфейса в Linux нужен графический сеанс. На виртуальном дисплее используйте `xvfb-run -a env ELPHGRAM_TEST_DISPLAY=virtual npm test`.
+Для сборки пакета Arch Linux нужен `bsdtar`. В Ubuntu он входит в пакет `libarchive-tools`. Для проверки интерфейса в Linux нужен графический сеанс. На виртуальном дисплее используйте `xvfb-run -a env ELPHGRAM_TEST_DISPLAY=virtual npm test`.
 
 ### Автоматические сборки и релизы
 

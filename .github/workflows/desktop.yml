@@ -49,7 +49,9 @@ jobs:
           fi
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           if [[ "$publish" == true || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            version=$(node scripts/release.ts version)
+            mode=version
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then mode=preview; fi
+            version=$(node scripts/release.ts "$mode")
             [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
             echo "version=$version" >> "$GITHUB_OUTPUT"
           fi

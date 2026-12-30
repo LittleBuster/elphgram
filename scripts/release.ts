@@ -80,12 +80,15 @@ function gitTags(...args: string[]) {
 
 if (import.meta.main) {
   const [command, version, directory, ...extra] = process.argv.slice(2)
-  if (command === 'version' && version === undefined) {
+  if ((command === 'version' || command === 'preview') && version === undefined) {
     const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
-    console.log(nextVersion(pkg.version, gitTags(), gitTags('--points-at', 'HEAD'), gitTags('--contains', 'HEAD')))
+    // After a merge, develop can still point at the parent of the latest release.
+    // Allow a dry build there, but never publish stale code under a new tag.
+    const descendants = command === 'preview' ? [] : gitTags('--contains', 'HEAD')
+    console.log(nextVersion(pkg.version, gitTags(), gitTags('--points-at', 'HEAD'), descendants))
   } else if (command === 'assets' && version && directory && extra.length === 0) {
     await writeChecksums(version, directory)
   } else {
-    throw new Error('Usage: node scripts/release.ts version | assets <version> <directory>')
+    throw new Error('Usage: node scripts/release.ts version | preview | assets <version> <directory>')
   }
 }

@@ -22,7 +22,10 @@ if existing=$(gh release view "$tag" --json isDraft,targetCommitish); then
     exit 0
   fi
   # Only resume a draft created for this exact revision.
-  [[ "$(jq -r '.targetCommitish' <<<"$existing")" == "$GITHUB_SHA" ]] || exit 1
+  if [[ "$(jq -r '.targetCommitish' <<<"$existing")" != "$GITHUB_SHA" ]]; then
+    echo "::error::Draft $tag belongs to a different commit. Finish its original run, then rerun this workflow from the planning step."
+    exit 1
+  fi
 else
   gh release create "$tag" --draft --target "$GITHUB_SHA" \
     --title "Elphgram Nova $VERSION" --generate-notes
