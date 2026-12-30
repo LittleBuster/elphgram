@@ -18,10 +18,10 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest, ubuntu-24.04]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
           cache: npm
@@ -31,21 +31,19 @@ jobs:
         run: npm test
       - name: Run unit and Electron tests on a virtual display
         if: runner.os == 'Linux'
-        # Use the runner's installed Chrome sandbox for the unpacked dev runtime.
-        # This leaves AppArmor and Electron's renderer sandbox enabled.
-        env:
-          CHROME_DEVEL_SANDBOX: /opt/google/chrome/chrome-sandbox
+        # Configure only Electron's own helper on the disposable hosted VM.
+        # Leave AppArmor and the renderer sandbox enabled.
         run: |
-          test -u "$CHROME_DEVEL_SANDBOX"
           node -e "require('electron')"
-          ln -sf "$CHROME_DEVEL_SANDBOX" node_modules/electron/dist/chrome-sandbox
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           xvfb-run -a npm test
       - name: Verify packaging
         run: npm run pack
       - name: Build installers on manual runs
         if: github.event_name == 'workflow_dispatch'
         run: npm run dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'workflow_dispatch'
         with:
           name: elphgram-${{ matrix.os }}
