@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Called only by Desktop after all platform jobs and the staging check succeed.
+## @file publish.sh
+## @brief Проверяет пакеты и публикует выпуск после успешной сборки на всех платформах.
+## @pre Задача Desktop запущена для слияния в main и получила шесть установщиков.
 set -euo pipefail
 [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]] || exit 1
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
@@ -16,6 +18,7 @@ fi
 [[ "$(node scripts/release.ts version)" == "$VERSION" ]] || exit 1
 (cd packages && sha256sum --check SHA256SUMS)
 
+create_draft=true
 if existing=$(gh release view "$tag" --json isDraft,targetCommitish); then
   if [[ "$(jq -r '.isDraft' <<<"$existing")" == false ]]; then
     echo "$tag has already been published."
@@ -26,7 +29,13 @@ if existing=$(gh release view "$tag" --json isDraft,targetCommitish); then
     echo "::error::Draft $tag belongs to a different commit. Finish its original run, then rerun this workflow from the planning step."
     exit 1
   fi
-else
+  create_draft=false
+fi
+
+# The plan intentionally keeps HEAD's original tag on a rerun. Check all
+# stable tags before modifying a draft or creating a release marked Latest.
+node scripts/release.ts assert-latest "$VERSION"
+if [[ "$create_draft" == true ]]; then
   gh release create "$tag" --draft --target "$GITHUB_SHA" \
     --title "Elphgram Nova $VERSION" --generate-notes
 fi
