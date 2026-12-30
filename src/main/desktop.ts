@@ -8,6 +8,7 @@ export const icon = join(assets, process.platform === 'win32' ? 'icon.ico' : 'ic
 interface DesktopActions {
   show(): void
   settings(): void
+  connection(): void
   home(): void
   reload(): void
   back(): void
@@ -17,13 +18,14 @@ interface DesktopActions {
 export function desktop(actions: DesktopActions) {
   const name = 'Elphgram Nova'
   const settings = { label: 'Настройки…', accelerator: 'CmdOrCtrl+,', click: actions.settings }
+  const connection = { label: 'Сменить сервер…', accelerator: 'CmdOrCtrl+Shift+S', click: actions.connection }
   const quit = { label: 'Выйти из ' + name, accelerator: 'CmdOrCtrl+Q', click: () => app.quit() }
   const show = { label: 'Показать ' + name, click: actions.show }
   const menu: MenuItemConstructorOptions[] = [
     {
       label: mac ? name : 'Файл',
       submenu: [
-        { role: 'about', label: 'О программе' }, settings,
+        { role: 'about', label: 'О программе' }, settings, connection,
         { type: 'separator' }, show, { role: 'close', label: 'Закрыть окно' },
         { type: 'separator' }, quit
       ]
@@ -65,7 +67,7 @@ export function desktop(actions: DesktopActions) {
       if (mac) image.setTemplateImage(true)
       try {
         tray = new Tray(image)
-        tray.setContextMenu(Menu.buildFromTemplate([show, settings, { type: 'separator' }, quit]))
+        tray.setContextMenu(Menu.buildFromTemplate([show, settings, connection, { type: 'separator' }, quit]))
         tray.on('click', actions.show)
         tray.on('double-click', actions.show)
         badge(count)

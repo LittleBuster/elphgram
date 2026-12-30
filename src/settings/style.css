@@ -185,15 +185,11 @@ input[type="radio"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .example span { margin-left: auto; color: var(--muted); font-size: 12px; }
 .intro { align-items: center; margin: calc(var(--gap) * 1.35) 0; }
 .intro p { margin-top: 3px; }
-@media (min-height: 540px) {
-  body:has(footer[hidden]) .intro { flex-direction: column; text-align: center; gap: 7px; }
-  body:has(footer[hidden]) .intro img { width: 76px; height: 76px; }
-}
-.address { position: relative; display: flex; gap: 10px; }
+.address { display: flex; gap: 10px; }
+.server-field { position: relative; flex: 1; min-width: 0; }
 .address svg { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 #server {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   height: 39px;
   padding: 0 12px 0 37px;
   background: var(--field);
@@ -202,6 +198,21 @@ input[type="radio"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 }
 #server::placeholder { color: var(--muted); }
 #server[aria-invalid="true"] { border-color: var(--danger); outline-color: var(--danger); }
+.welcome main { display: flex; flex-direction: column; padding-block: 20px; }
+.welcome #connection { width: min(100%, 356px); margin: auto; }
+.welcome .intro { flex-direction: column; text-align: center; gap: 10px; margin: 0 0 clamp(22px, 6vh, 36px); }
+.welcome .intro img {
+  width: clamp(76px, 18vh, 108px);
+  height: auto;
+  filter: drop-shadow(0 6px 12px rgb(22 114 220 / 16%));
+}
+.welcome h1 { font-size: 26px; letter-spacing: -.65px; }
+.welcome .intro p { font-size: 14px; margin-top: 6px; text-wrap: balance; }
+.welcome .address { flex-direction: column; gap: 16px; }
+.welcome #server, .welcome .primary { height: 44px; border-radius: 10px; font-size: 15px; }
+.welcome #server:focus { outline-width: 2px; outline-offset: 1px; }
+.welcome #connect { position: relative; }
+.welcome #server-error { position: absolute; inset-inline: 0; text-wrap: pretty; }
 @media (max-width: 500px) {
   :root { --space: 16px; }
   [role="tab"] { gap: 5px; }

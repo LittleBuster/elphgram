@@ -13,10 +13,10 @@ const test = byId<HTMLButtonElement>('test')
 const connect = byId<HTMLFormElement>('connect')
 const submit = connect.querySelector('button')!
 const done = byId<HTMLButtonElement>('done')
+const header = document.querySelector('header')!
 const footer = document.querySelector('footer')!
 const main = document.querySelector('main')!
 
-let page: SettingsPage = 'appearance'
 let settings = defaults
 let saved = defaults
 let supported = true
@@ -24,7 +24,7 @@ let testing = false
 let pending = Promise.resolve()
 
 function selectPage(next: SettingsPage, focus = false) {
-  page = next
+  const page = settings.server ? next : 'connection'
   for (const tab of tabs) {
     const id = tab.getAttribute('aria-controls')!
     const selected = id === page
@@ -36,8 +36,6 @@ function selectPage(next: SettingsPage, focus = false) {
   main.scrollTop = 0
   byId('reset').hidden = page !== 'appearance'
   test.hidden = page !== 'notifications'
-  footer.hidden = !settings.server && page === 'connection'
-  done.textContent = settings.server ? 'Готово' : 'К подключению'
 }
 
 for (const [index, tab] of tabs.entries()) {
@@ -92,18 +90,32 @@ function render(value: Settings) {
   input('tray').checked = tray
   input('closeToTray').checked = tray && closeToTray
   input('closeToTray').disabled = !tray
-  byId('intro-text').textContent = value.server
-    ? 'Здесь можно изменить сервер вашей организации.'
-    : 'Для первого входа укажите адрес сервера вашей организации.'
 }
 
 function load(state: SettingsState) {
-  // An external theme change must not erase a server address being edited.
-  if (!server.value || server.value === saved.server) server.value = state.settings.server
+  const firstRun = !state.settings.server
+  const changeServer = state.page === 'connection' && !firstRun
+  document.body.classList.toggle('welcome', firstRun)
+  document.title = firstRun ? 'Подключение к Elphgram Nova' : 'Настройки Elphgram Nova'
+  header.hidden = footer.hidden = firstRun
+  byId('tray-settings').hidden = firstRun
+  byId('server-help').hidden = firstRun
+  byId('connection').setAttribute('role', firstRun ? 'region' : 'tabpanel')
+  byId('intro-text').textContent = firstRun
+    ? 'Далее вы войдёте в Elph своей организации.'
+    : 'Здесь можно изменить сервер вашей организации.'
+
+  // Only an explicit request to change servers discards the edited address.
+  if (changeServer || !server.value || server.value === saved.server) {
+    server.value = state.settings.server
+    serverError('')
+  }
   supported = state.notificationsSupported
   saved = state.settings
   render(saved)
   selectPage(state.page)
+  if (firstRun || changeServer) server.focus()
+  if (changeServer) server.select()
 }
 
 function save(next: Settings) {
@@ -174,7 +186,9 @@ connect.addEventListener('submit', async event => {
   if (submit.disabled) return
   const address = serverOrigin(server.value)
   if (!address) {
-    serverError('Введите HTTPS-адрес сервера без логина, пароля и ссылок на чаты.')
+    serverError(server.value.trim()
+      ? 'Введите HTTPS-адрес сервера без логина, пароля и ссылок на чаты.'
+      : 'Укажите адрес сервера Elph.')
     server.focus()
     return
   }
@@ -199,27 +213,24 @@ function close() {
   void pending.then(() => api?.close())
 }
 
-done.addEventListener('click', () => {
-  if (settings.server) return close()
-  selectPage('connection')
-  server.focus()
-})
+done.addEventListener('click', close)
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !event.defaultPrevented) close()
 })
 
 async function initialize() {
   try {
-    load(await api.read())
+    const state = await api.read()
+    document.body.inert = false
+    load(state)
     api.subscribe(load)
   } catch {
-    document.querySelector('header')!.hidden = true
+    document.body.inert = false
+    header.hidden = true
     main.hidden = true
     footer.hidden = true
     byId('error').textContent = 'Не удалось загрузить настройки. Закройте окно и откройте его снова.'
   }
-  document.body.inert = false
-  if (!settings.server && page === 'connection') server.focus()
 }
 
 void initialize()

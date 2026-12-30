@@ -28,10 +28,17 @@ let quitting = false
 let settings = readSettings()
 const notices = new Notices(icon)
 
+function clientBackground() {
+  if (settings.theme === 'mint') return '#0d1719'
+  return nativeTheme.shouldUseDarkColors ? '#151619' : '#ffffff'
+}
+
 function applyAppearance() {
   nativeTheme.themeSource = settings.theme === 'mint' ? 'dark' : settings.theme
+  client?.setBackgroundColor(clientBackground())
+  const hadTray = chrome.hasTray()
   chrome.toggle(settings.tray && Boolean(client))
-  if (client && !chrome.hasTray() && !client.isVisible()) client.show()
+  if (client && hadTray && !chrome.hasTray() && !client.isVisible()) client.show()
 }
 
 function show() {
@@ -116,8 +123,8 @@ function connect() {
   const origin = settings.server
   if (!origin) return openSettings('connection')
   const win = new BrowserWindow({
-    title: appName, icon, width: 1260, height: 840, minWidth: 700, minHeight: 520,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1d1f24' : '#ffffff',
+    title: appName, icon, show: false, width: 1260, height: 840, minWidth: 700, minHeight: 520,
+    backgroundColor: clientBackground(),
     autoHideMenuBar: true,
     webPreferences: {
       ...isolated, session: profile(origin), backgroundThrottling: !settings.notifications.enabled,
@@ -129,6 +136,17 @@ function connect() {
   client = win
   applyAppearance()
   const view = win.webContents
+  // An unreachable server can delay the first paint. Keep the menu and
+  // connection dialog accessible even then, without reopening a hidden window.
+  const reveal = () => win.show()
+  const fallback = setTimeout(reveal, 1500)
+  const cancelReveal = () => {
+    clearTimeout(fallback)
+    win.off('ready-to-show', reveal)
+  }
+  win.once('ready-to-show', reveal)
+  win.once('show', cancelReveal)
+  win.once('closed', cancelReveal)
   restrictNavigation(win, origin)
   navigation = connection(win, origin, () => openSettings('connection'))
   const fromNova = (event: IpcMainEvent | IpcMainInvokeEvent, chatOnly = true) => {
@@ -145,6 +163,9 @@ function connect() {
   })
   view.ipc.on('nova:open-settings', event => {
     if (fromNova(event)) openSettings()
+  })
+  view.ipc.on('nova:connection', event => {
+    if (fromNova(event, false)) openSettings('connection')
   })
   win.on('page-title-updated', (event, title) => {
     event.preventDefault()
@@ -175,7 +196,7 @@ function connect() {
 function start() {
   app.setAppUserModelId('io.github.littlebuster.elphgram')
   chrome = desktop({
-    show, settings: () => openSettings(),
+    show, settings: () => openSettings(), connection: () => openSettings('connection'),
     home: () => navigation?.home(),
     reload: () => navigation?.reload(),
     back: () => {
@@ -188,6 +209,7 @@ function start() {
     }
   })
   applyAppearance()
+  nativeTheme.on('updated', () => client?.setBackgroundColor(clientBackground()))
   app.on('activate', show)
   app.on('second-instance', show)
   app.on('before-quit', () => { quitting = true })

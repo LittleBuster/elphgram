@@ -7,10 +7,27 @@ import graphite from './Graphite.css'
 import windowStyle from './Window.css'
 import chat from './Chat.css'
 import rows from './Rows.css'
+import signin from './Signin.css'
+import startup from './Startup.css'
 
 const palette = [mint, graphite, windowStyle].join('\n')
 const conversation = [chat, rows].join('\n')
 const containers = 'el-main, app-sidebar, app-sidebar .sidebar, .sidebar__section-avatar, .sidebar__section-buttons'
+
+function storeTheme(dark: boolean) {
+  try {
+    localStorage.setItem('local-elph_app.isDarkTheme', String(dark))
+  } catch { /* The stylesheet also works without storage. */ }
+}
+
+// Preload runs before the site's inline theme selection and before <html>.
+// Do not wait for settings IPC or DOMContentLoaded to cover the first frame.
+export function prepareAppearance(chat: boolean) {
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(startup)
+  document.adoptedStyleSheets.push(sheet)
+  if (chat) storeTheme(matchMedia('(prefers-color-scheme: dark)').matches)
+}
 
 function containsHost(node: Node) {
   return node instanceof Element && (node.matches(containers) || node.querySelector(containers))
@@ -109,12 +126,10 @@ export function installDesign(initial: Settings, openSettings: () => void): (nex
     root.toggleAttribute('data-mac-signin', location.pathname.startsWith('/auth/'))
     root.toggleAttribute('data-mac-design', chatPage && preferences.enabled)
     root.style.setProperty('color-scheme', dark ? 'dark' : 'light', 'important')
-    style(document, palette)
+    style(document, root.hasAttribute('data-mac-signin') ? palette + '\n' + signin : palette)
     if (!chatPage) return track(root)
     historyScroll?.(preferences.enabled)
-    try {
-      localStorage.setItem('local-elph_app.isDarkTheme', String(dark))
-    } catch { /* The CSS still applies if local storage is unavailable. */ }
+    storeTheme(dark)
     mount()
   }
 

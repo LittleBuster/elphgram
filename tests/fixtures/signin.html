@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru" class="login-pf">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: white; color: #242424; font: 14px/1.4 system-ui, sans-serif }
+    .container { display: grid; min-height: 100vh; place-items: center }
+    .login-block { width: min(360px, 94vw); padding: 24px; background: white }
+    .login-block__header, .login-block__footer { text-align: center; min-height: 24px }
+    .login-block__form, .form-field { display: grid; gap: 12px }
+    .form-field { gap: 4px }
+    .pui-input, button { width: 100%; height: 40px; padding: 0 12px; font: inherit }
+  </style>
+</head>
+<body class="theme__light">
+  <div class="container">
+    <div class="login-block">
+      <header class="login-block__header"><img alt="Logo"></header>
+      <div class="login-block__form-wrapper">
+        <form class="login-block__form" method="dialog" autocomplete="off">
+          <h1 class="login-block__title">Вход</h1>
+          <div class="form-field">
+            <label for="username">Логин</label>
+            <input id="username" type="text" class="pui-input">
+          </div>
+          <div class="form-field">
+            <label for="password">Пароль</label>
+            <input id="password" type="password" class="pui-input">
+          </div>
+          <div class="form-checkbox pui-checkbox">
+            <label><input type="checkbox"> Запомнить меня</label>
+          </div>
+          <div class="login-block__auth"><button type="submit">Войти</button></div>
+        </form>
+      </div>
+      <footer class="login-block__footer"></footer>
+    </div>
+  </div>
+</body>
+</html>

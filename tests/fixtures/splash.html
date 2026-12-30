@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru" data-default-theme="light">
+<head>
+  <meta charset="utf-8">
+  <script>const initialTheme = localStorage.getItem('local-elph_app.isDarkTheme')</script>
+  <style>
+    body, .app-splash { background: white; }
+    .app-splash { position: absolute; inset: 0 }
+    .app-splash__error { display: none }
+    .app-splash_failed .app-splash__error { display: block }
+  </style>
+</head>
+<body>
+  <app-root>
+    <div class="app-splash">
+      <div class="app-splash__logo">Nova</div>
+      <div class="app-splash__spinner"></div>
+      <div class="app-splash__error"><button class="app-splash__restart">Повторить</button></div>
+    </div>
+  </app-root>
+  <script>
+    window.firstPaint = [
+      initialTheme,
+      getComputedStyle(document.querySelector('.app-splash')).backgroundColor,
+      getComputedStyle(document.querySelector('.app-splash__logo')).display
+    ]
+  </script>
+</body>
+</html>

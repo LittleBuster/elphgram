@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { installDesign } from '../design'
+import { installDesign, prepareAppearance } from '../design'
+import { installSignin } from '../design/signin'
 import { chatPage, trusted } from '../shared/site'
 import type { Settings } from '../shared/settings'
 import type { NoticeBridge } from '../shared/notifications'
@@ -9,7 +10,10 @@ async function start() {
   const origin = process.argv.find(arg => arg.startsWith('--elphgram-origin='))?.split('=')[1]
   if (!process.isMainFrame || !origin || !trusted(location.href, origin)) return
 
-  if (chatPage(location.href, origin)) {
+  const chat = chatPage(location.href, origin)
+  const signin = location.pathname.startsWith('/auth/')
+  if (chat || signin) prepareAppearance(chat)
+  if (chat) {
     const bridge: NoticeBridge = {
       options: () => ipcRenderer.invoke('nova:notification-options'),
       onOptions: listener => {
@@ -38,6 +42,7 @@ async function start() {
   const settings: Settings = await ipcRenderer.invoke('nova:read')
   await ready
   const refresh = installDesign(settings, () => ipcRenderer.send('nova:open-settings'))
+  if (signin) installSignin(() => ipcRenderer.send('nova:connection'))
   ipcRenderer.on('nova:update', (_event, value: Settings) => refresh(value))
 }
 

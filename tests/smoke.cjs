@@ -11,7 +11,15 @@ const { setTimeout: delay } = require('node:timers/promises')
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'elphgram-smoke-'))
 app.setPath('userData', profile)
 app.setPath('sessionData', profile)
+// Keep real rendering active for layout checks without showing or focusing test windows.
+if (process.platform === 'darwin') app.setActivationPolicy('prohibited')
+app.on('browser-window-created', (_event, win) => {
+  win.show = win.showInactive = win.focus = () => {}
+  win.webContents.setBackgroundThrottling(false)
+})
 const html = fs.readFileSync(path.join(__dirname, 'fixtures/conversation.html'), 'utf8')
+const signin = fs.readFileSync(path.join(__dirname, 'fixtures/signin.html'), 'utf8')
+const splash = fs.readFileSync(path.join(__dirname, 'fixtures/splash.html'), 'utf8')
 const origin = 'https://example.test'
 const pending = []
 Notification.isSupported = () => true
@@ -23,7 +31,7 @@ app.on('session-created', ses => {
   ses.protocol.handle('https', request => {
     const url = new URL(request.url)
     if (url.origin !== origin) return new Response('Blocked', { status: 403 })
-    const body = url.pathname === '/web/' ? html : '<!doctype html><body>Sign in</body>'
+    const body = url.pathname === '/web/' ? splash : url.pathname === '/web/chats' ? html : signin
     return new Response(body, { headers: { 'content-type': 'text/html;charset=utf-8' } })
   })
 })
@@ -55,11 +63,17 @@ async function settingsReady() {
 async function test() {
   await app.whenReady()
   const panel = await settingsReady()
+  assert.equal(await js(panel, 'document.body.classList.contains("welcome") && document.querySelector("header").hidden'), true)
   assert.equal(await js(panel, 'document.querySelector("[role=tab][aria-selected=true]").id'), 'connection-tab')
   assert.equal(await js(panel, 'document.documentElement.dataset.theme'), 'dark')
   await js(panel, 'document.getElementById("tray").click()')
   await js(panel, 'document.getElementById("server").value = "https://example.test/web/"; document.getElementById("connect").requestSubmit()')
   const win = await waitFor(() => windows().find(w => w.webContents.getURL() === origin + '/web/'), 'connection')
+  await waitFor(() => js(win, 'window.firstPaint'), 'splash')
+  assert.deepEqual(await js(win, 'window.firstPaint'), ['true', 'rgb(21, 22, 25)', 'none'])
+  assert.equal(await js(win, 'document.querySelector(".app-splash").classList.add("app-splash_failed"); document.querySelector(".app-splash__restart").checkVisibility()'), true)
+  console.log('OK Dark splash before site scripts, error recovery available')
+  await win.loadURL(origin + '/web/chats')
   await waitFor(() => js(win, 'document.documentElement?.dataset.macTheme === "dark" && window.checkConversation !== undefined'), 'design')
   assert.equal(await js(win, 'typeof window.elphgram + "/" + typeof window.require + "/" + typeof window.process'), 'undefined/undefined/undefined')
   const stored = JSON.parse(fs.readFileSync(path.join(profile, 'elphgram.json'), 'utf8'))
@@ -91,6 +105,21 @@ async function test() {
   await win.loadURL(origin + '/auth/')
   await waitFor(() => js(win, 'document.documentElement.hasAttribute("data-mac-signin")'), 'login design')
   assert.equal(await js(win, 'typeof window.elphgram + "/" + Notification.name'), 'undefined/Notification')
+  await waitFor(() => js(win, 'document.querySelector(".elphgram-server")?.checkVisibility()'), 'server picker')
+  assert.equal(await js(win, 'document.querySelector(".elphgram-server span").textContent'), origin)
+  assert.equal(await js(win, 'document.querySelector(".elphgram-server").form === null'), true)
+  assert.equal(await js(win, 'document.querySelector(".login-block__auth button").checkVisibility()'), true)
+  assert.equal(win.getBackgroundColor().toLowerCase(), '#0d1719')
+  Menu.getApplicationMenu().items[0].submenu.items.find(entry => entry.label === 'Сменить сервер…').click()
+  await waitFor(() => js(second, 'document.getElementById("connection-tab").ariaSelected === "true"'), 'change server')
+  assert.equal(await js(second, 'document.getElementById("server").value'), origin)
+  assert.equal(await js(second, 'document.getElementById("server").selectionEnd'), origin.length)
+  await js(second, 'document.querySelector("[name=theme][value=light]").click()')
+  await waitFor(() => js(win, 'document.documentElement.dataset.macTheme === "light"'), 'light theme')
+  await win.loadURL(origin + '/web/')
+  assert.deepEqual(await js(win, 'window.firstPaint'), ['false', 'rgb(255, 255, 255)', 'block'])
+  assert.equal(win.getBackgroundColor().toLowerCase(), '#ffffff')
+  assert.ok(windows().every(w => !w.isVisible()))
   assert.deepEqual(errors, [])
   console.log('OK Live preferences, disabling alerts and separate sign-in page')
 }

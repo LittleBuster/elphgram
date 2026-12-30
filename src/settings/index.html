@@ -111,17 +111,21 @@
       <form id="connect" novalidate>
         <h2><label for="server">Адрес сервера Elph</label></h2>
         <div class="address">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>
-          <input id="server" type="url" autocomplete="off" spellcheck="false" placeholder="https://chat.example.org" aria-describedby="server-help server-error" required>
+          <div class="server-field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>
+            <input id="server" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://chat.example.org" aria-describedby="server-help server-error" required>
+          </div>
           <button type="submit" class="primary">Подключиться</button>
         </div>
         <p id="server-error" role="alert"></p>
         <p class="hint" id="server-help">Укажите HTTPS-адрес с /web/ или без него. Логин и пароль вводятся на странице входа Elph.</p>
       </form>
-      <h2>Системный трей</h2>
-      <div class="group">
-        <label>Показывать значок в трее<input type="checkbox" role="switch" id="tray"></label>
-        <label>Сворачивать в трей при закрытии окна<input type="checkbox" role="switch" id="closeToTray"></label>
+      <div id="tray-settings">
+        <h2>Системный трей</h2>
+        <div class="group">
+          <label>Показывать значок в трее<input type="checkbox" role="switch" id="tray"></label>
+          <label>Сворачивать в трей при закрытии окна<input type="checkbox" role="switch" id="closeToTray"></label>
+        </div>
       </div>
     </section>
   </main>

@@ -13,7 +13,7 @@ await Promise.all([
   }),
   build({
     ...options, platform: 'browser', format: 'cjs', external: ['electron'],
-    loader: { '.css': 'text' }, outdir: 'dist', outExtension: { '.js': '.cjs' },
+    loader: { '.css': 'text', '.ico': 'dataurl' }, outdir: 'dist', outExtension: { '.js': '.cjs' },
     entryPoints: { 'nova-preload': 'src/preload/nova.ts', 'settings-preload': 'src/preload/settings.ts' }
   }),
   build({
