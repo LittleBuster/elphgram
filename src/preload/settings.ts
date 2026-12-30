@@ -1,3 +1,7 @@
+/**
+ * @file settings.ts
+ * @brief Предоставляет локальной странице настроек фиксированный набор команд IPC.
+ */
 import { contextBridge, ipcRenderer } from 'electron'
 import type { SettingsBridge } from '../shared/api'
 
