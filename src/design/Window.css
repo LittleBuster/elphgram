@@ -227,6 +227,10 @@ html[data-mac-drawer] button.mac-folder svg {
     stroke-linecap: round;
 }
 html[data-mac-drawer] .mac-folder:not([aria-current]) svg { color: var(--mac-muted); }
+html[data-mac-drawer] .sidebar[data-mac-open] button.mac-folder.mac-logout {
+    color: light-dark(#b32935, #ff9696);
+}
+html[data-mac-drawer] button.mac-folder.mac-logout svg { color: inherit; }
 html[data-mac-drawer] .mac-folder span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 html[data-mac-drawer] .mac-folder small {
     margin-left: auto;

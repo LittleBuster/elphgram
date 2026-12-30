@@ -1,7 +1,7 @@
 import icon from '../../assets/icon.ico'
 
 // Keep authentication, validation and any second factor entirely in Nova's own form.
-export function installSignin(changeServer: () => void) {
+export function installSignin(changeServer: () => void, loginReady: () => void) {
   function mount() {
     const form = document.querySelector('.login-block__form-wrapper form') ?? document.querySelector('form')
     if (!form || document.querySelector('.elphgram-signin')) return
@@ -29,6 +29,7 @@ export function installSignin(changeServer: () => void) {
     })
     heading.append(brand, button)
     form.before(heading)
+    if (form.matches('.login-block__form')) loginReady()
   }
 
   if (document.readyState === 'loading') {

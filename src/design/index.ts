@@ -65,10 +65,10 @@ function createStyles() {
   }
 }
 
-export function installDesign(initial: Settings, openSettings: () => void): (next: Settings) => void {
+export function installDesign(initial: Settings, openSettings: () => void, requestLogout: () => void): (next: Settings) => void {
   const root = document.documentElement
   const chatPage = /^\/web(?:\/|$)/.test(location.pathname)
-  const navigation = chatPage ? createRail(root, openSettings) : null
+  const navigation = chatPage ? createRail(root, openSettings, requestLogout) : null
   const composer = chatPage ? createComposer(root) : null
   const historyScroll = chatPage ? createHistory(root) : null
   const system = matchMedia('(prefers-color-scheme: dark)')

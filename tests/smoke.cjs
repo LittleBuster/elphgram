@@ -1,7 +1,6 @@
 // Launch the real build in a temporary Electron profile, with an in-memory Nova
 // page and a notification sink. No server, account, desktop permission or DBus required.
-const { app, BrowserWindow, Menu } = require('electron')
-const { Notification } = require('electron')
+const { app, BrowserWindow, Menu, dialog, Notification } = require('electron')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
@@ -27,6 +26,10 @@ Notification.prototype.show = function () { pending.push(this) }
 Notification.prototype.close = function () { this.emit('close') }
 
 const errors = []
+dialog.showMessageBox = async (_window, options) => {
+  errors.push('Unexpected native dialog: ' + options.message)
+  return { response: options.cancelId ?? 0 }
+}
 app.on('session-created', ses => {
   ses.protocol.handle('https', request => {
     const url = new URL(request.url)
@@ -63,6 +66,8 @@ async function settingsReady() {
 async function test() {
   await app.whenReady()
   const panel = await settingsReady()
+  const logout = Menu.getApplicationMenu().getMenuItemById('logout')
+  assert.equal(logout.enabled, false)
   assert.equal(await js(panel, 'document.body.classList.contains("welcome") && document.querySelector("header").hidden'), true)
   assert.equal(await js(panel, 'document.querySelector("[role=tab][aria-selected=true]").id'), 'connection-tab')
   assert.equal(await js(panel, 'document.documentElement.dataset.theme'), 'dark')
@@ -102,7 +107,24 @@ async function test() {
   await js(win, 'for (let i=0; i<70; i++) new Notification("Team", { tag:"MESSAGE", body:String(i) })')
   await waitFor(() => pending.length === 72, 'alerts after 64 messages without dismissal')
   assert.equal(pending.at(-1).body, '69')
-  await win.loadURL(origin + '/auth/')
+  assert.equal(logout.enabled, true)
+  // The host may request sign-out, but it must never accept Nova's dialog.
+  logout.click()
+  await waitFor(() => js(win, 'document.getElementById("logout-dialog").open'), 'logout confirmation')
+  assert.equal(await js(win, 'document.activeElement.id'), 'cancel-logout')
+  await js(win, 'document.getElementById("cancel-logout").click()')
+  assert.equal(win.webContents.getURL(), origin + '/web/chats')
+  assert.equal(await js(second, 'document.body.classList.contains("welcome")'), false)
+  logout.click()
+  await waitFor(() => js(win, 'document.getElementById("logout-dialog").open'), 'second logout confirmation')
+  await js(win, 'document.getElementById("accept-logout").click()')
+  await waitFor(() => win.webContents.getURL() === origin + '/auth/', 'server sign-out')
+  await waitFor(() => js(second, 'document.body.classList.contains("welcome")'), 'reconnect after logout')
+  assert.equal(logout.enabled, false)
+  assert.equal(await js(second, 'document.getElementById("server").value'), origin)
+  assert.equal(await js(second, 'document.getElementById("server").selectionStart'), 0)
+  assert.equal(await js(second, 'document.getElementById("server").selectionEnd'), origin.length)
+  console.log('OK Server logout confirmation, cancellation and re-login')
   await waitFor(() => js(win, 'document.documentElement.hasAttribute("data-mac-signin")'), 'login design')
   assert.equal(await js(win, 'typeof window.elphgram + "/" + Notification.name'), 'undefined/Notification')
   await waitFor(() => js(win, 'document.querySelector(".elphgram-server")?.checkVisibility()'), 'server picker')
@@ -111,7 +133,7 @@ async function test() {
   assert.equal(await js(win, 'document.querySelector(".login-block__auth button").checkVisibility()'), true)
   assert.equal(win.getBackgroundColor().toLowerCase(), '#0d1719')
   Menu.getApplicationMenu().items[0].submenu.items.find(entry => entry.label === 'Сменить сервер…').click()
-  await waitFor(() => js(second, 'document.getElementById("connection-tab").ariaSelected === "true"'), 'change server')
+  await waitFor(() => js(second, '!document.querySelector("header").hidden && document.getElementById("connection-tab").ariaSelected === "true"'), 'change server')
   assert.equal(await js(second, 'document.getElementById("server").value'), origin)
   assert.equal(await js(second, 'document.getElementById("server").selectionEnd'), origin.length)
   await js(second, 'document.querySelector("[name=theme][value=light]").click()')

@@ -94,16 +94,20 @@ function render(value: Settings) {
 
 function load(state: SettingsState) {
   const firstRun = !state.settings.server
-  const changeServer = state.page === 'connection' && !firstRun
-  document.body.classList.toggle('welcome', firstRun)
-  document.title = firstRun ? 'Подключение к Elphgram Nova' : 'Настройки Elphgram Nova'
-  header.hidden = footer.hidden = firstRun
-  byId('tray-settings').hidden = firstRun
-  byId('server-help').hidden = firstRun
-  byId('connection').setAttribute('role', firstRun ? 'region' : 'tabpanel')
+  const welcome = firstRun || state.chooseServer === true
+  const page = welcome ? 'connection' : state.page
+  const changeServer = page === 'connection' && !firstRun
+  document.body.classList.toggle('welcome', welcome)
+  document.title = welcome ? 'Подключение к Elphgram Nova' : 'Настройки Elphgram Nova'
+  header.hidden = footer.hidden = welcome
+  byId('tray-settings').hidden = welcome
+  byId('server-help').hidden = welcome
+  byId('connection').setAttribute('role', welcome ? 'region' : 'tabpanel')
   byId('intro-text').textContent = firstRun
     ? 'Далее вы войдёте в Elph своей организации.'
-    : 'Здесь можно изменить сервер вашей организации.'
+    : state.chooseServer
+      ? 'Войдите снова или укажите другой сервер.'
+      : 'Здесь можно изменить сервер вашей организации.'
 
   // Only an explicit request to change servers discards the edited address.
   if (changeServer || !server.value || server.value === saved.server) {
@@ -113,8 +117,8 @@ function load(state: SettingsState) {
   supported = state.notificationsSupported
   saved = state.settings
   render(saved)
-  selectPage(state.page)
-  if (firstRun || changeServer) server.focus()
+  selectPage(page)
+  if (page === 'connection') server.focus()
   if (changeServer) server.select()
 }
 

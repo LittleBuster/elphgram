@@ -9,6 +9,7 @@ interface DesktopActions {
   show(): void
   settings(): void
   connection(): void
+  logout(): void
   home(): void
   reload(): void
   back(): void
@@ -19,13 +20,14 @@ export function desktop(actions: DesktopActions) {
   const name = 'Elphgram Nova'
   const settings = { label: 'Настройки…', accelerator: 'CmdOrCtrl+,', click: actions.settings }
   const connection = { label: 'Сменить сервер…', accelerator: 'CmdOrCtrl+Shift+S', click: actions.connection }
-  const quit = { label: 'Выйти из ' + name, accelerator: 'CmdOrCtrl+Q', click: () => app.quit() }
+  const logout = { id: 'logout', label: 'Выйти из аккаунта…', enabled: false, click: actions.logout }
+  const quit = { label: 'Завершить ' + name, accelerator: 'CmdOrCtrl+Q', click: () => app.quit() }
   const show = { label: 'Показать ' + name, click: actions.show }
   const menu: MenuItemConstructorOptions[] = [
     {
       label: mac ? name : 'Файл',
       submenu: [
-        { role: 'about', label: 'О программе' }, settings, connection,
+        { role: 'about', label: 'О программе' }, settings, connection, logout,
         { type: 'separator' }, show, { role: 'close', label: 'Закрыть окно' },
         { type: 'separator' }, quit
       ]
@@ -48,7 +50,11 @@ export function desktop(actions: DesktopActions) {
     ] }
   ]
   if (mac) menu.push({ role: 'windowMenu', label: 'Окно' })
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menu))
+  const applicationMenu = Menu.buildFromTemplate(menu)
+  Menu.setApplicationMenu(applicationMenu)
+  function enableLogout(enabled: boolean) {
+    applicationMenu.getMenuItemById('logout')!.enabled = enabled
+  }
   let tray: Tray | undefined
   let count = 0
   function badge(value: number) {
@@ -77,5 +83,5 @@ export function desktop(actions: DesktopActions) {
       }
     }
   }
-  return { toggle, badge, hasTray: () => Boolean(tray) }
+  return { toggle, badge, enableLogout, hasTray: () => Boolean(tray) }
 }

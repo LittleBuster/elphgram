@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { installDesign, prepareAppearance } from '../design'
 import { installSignin } from '../design/signin'
+import { createLogout } from '../design/logout'
 import { chatPage, trusted } from '../shared/site'
 import type { Settings } from '../shared/settings'
 import type { NoticeBridge } from '../shared/notifications'
@@ -41,8 +42,10 @@ async function start() {
   })
   const settings: Settings = await ipcRenderer.invoke('nova:read')
   await ready
-  const refresh = installDesign(settings, () => ipcRenderer.send('nova:open-settings'))
-  if (signin) installSignin(() => ipcRenderer.send('nova:connection'))
+  const logout = createLogout(opened => ipcRenderer.send('nova:logout-dialog', opened))
+  const refresh = installDesign(settings, () => ipcRenderer.send('nova:open-settings'), logout)
+  if (chat) ipcRenderer.on('nova:logout', logout)
+  if (signin) installSignin(() => ipcRenderer.send('nova:connection'), () => ipcRenderer.send('nova:login-ready'))
   ipcRenderer.on('nova:update', (_event, value: Settings) => refresh(value))
 }
 

@@ -11,9 +11,10 @@ type Controls = {
   profile: HTMLButtonElement
   dismiss: HTMLButtonElement
   settings: HTMLButtonElement
+  logout: HTMLButtonElement
 }
 
-export function createRail(root: HTMLElement, openSettings: () => void) {
+export function createRail(root: HTMLElement, openSettings: () => void, requestLogout: () => void) {
   // The trigger is in the chat's shadow tree. Keep the actual Nova profile
   // and service controls in the outer document so their popovers still work.
   let host: HTMLElement | null = null
@@ -26,6 +27,7 @@ export function createRail(root: HTMLElement, openSettings: () => void) {
     ['Settings', 'Настройки Nova'], ['Support', 'Поддержка']
   ])
   const paths = {
+    exit: 'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5',
     display: 'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 18v3M8 21h8',
     all: 'M13 14H7l-4 3V5a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v6a3 3 0 0 1-3 3Z M9 17v1a1 1 0 0 0 1 1h7l4 3V10a1 1 0 0 0-1-1h-1',
     person: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z M5 20a7 6 0 0 1 14 0',
@@ -177,7 +179,12 @@ export function createRail(root: HTMLElement, openSettings: () => void) {
       settings.append(icon('display'), document.createTextNode('Настройки'), shortcut)
       const groups = sidebar.querySelectorAll('.sidebar__section-buttons')
       groups[groups.length - 1].prepend(settings)
-      controls = { menu, backdrop, shortcuts, profile, dismiss, settings }
+      const logout = button('mac-folder mac-logout', 'Выйти из аккаунта', event => {
+        if (event.isTrusted) requestLogout()
+      })
+      logout.append(icon('exit'), 'Выйти из аккаунта')
+      groups[groups.length - 1].append(logout)
+      controls = { menu, backdrop, shortcuts, profile, dismiss, settings, logout }
       root.setAttribute('data-mac-drawer', '')
       host.setAttribute('data-mac-drawer', '')
     }
@@ -207,7 +214,7 @@ export function createRail(root: HTMLElement, openSettings: () => void) {
   })
   document.addEventListener('click', event => {
     if (isOpen() && event.target instanceof Element && sidebar?.contains(event.target) &&
-        event.target.closest('.sidebar__section-buttons button:not(.mac-preferences)')) {
+        event.target.closest('.sidebar__section-buttons button:not(.mac-preferences, .mac-logout)')) {
       queueMicrotask(() => close(false))
     }
   }, true)

@@ -22,6 +22,19 @@
 :host([data-mac-drawer]) el-navigation-panel { --left-side-width: 0px !important; }
 :host([data-mac-drawer]) el-navigation-panel .navigation-left-side { display: none !important; }
 :host([data-mac-drawer]) el-navigation-panel .navigation-right-side { width: 100% !important; }
+/* Nova sets the split basis to 0% on collapse. Its 168px minimum includes
+   the 96px folder strip that now lives in the drawer. Keep the native
+   divider and saved widths, including the independent full-screen layout. */
+@container style(--width: 0%) {
+    :host([data-mac-drawer]) el-overflow-panel.home-sidenav > .panel-container.left:not(.fullscreen, .overflow) {
+        --minWidth: 72px;
+        --maxWidth: var(--minWidth);
+    }
+    /* A group adds a separate topics list beside the 75px avatar column. */
+    :host([data-mac-drawer]) el-overflow-panel.home-sidenav > .panel-container.left:not(.fullscreen, .overflow):has(.navigation-right-side > app-topics-virtuallist) {
+        --minWidth: 320px;
+    }
+}
 :host el-navigation-panel :is(.navigation-right-side,.rooms,el-header,app-rooms-virtuallist,app-topics-virtuallist,el-supergroup-header,el-search-results) {
     background-color: var(--mac-panel) !important;
 }

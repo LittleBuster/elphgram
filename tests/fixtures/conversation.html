@@ -13,6 +13,8 @@
   .sidebar { height: 100%; justify-content: space-between }
   .sidebar__section-avatar { display: flex }
   .sidebar button, app-contact-avatar { display: block; height: 40px; width: 40px }
+  app-user-profile { position: fixed; top: 16px; right: 16px; width: 190px; z-index: 1500; background: Canvas; color: CanvasText }
+  .logout-menu-item { padding: 12px; cursor: pointer }
 </style>
 <body>
 <app-root><app-main><pui-layout class="main">
@@ -37,6 +39,11 @@
     <app-chat-container><app-chat><el-main puitheme="light"></el-main></app-chat></app-chat-container>
   </div>
 </pui-layout></app-main></app-root>
+<dialog id="logout-dialog">
+  <p>Выйти из приложения?</p>
+  <button id="cancel-logout" autofocus>Отмена</button>
+  <button id="accept-logout">Выйти</button>
+</dialog>
 
 <template id="chat">
   <!-- Stand-ins for Nova's own layout. The application supplies the theme and extra controls. -->
@@ -47,21 +54,36 @@
     button { width: 30px; height: 30px }
     el-navigation-panel, .navigation-right-side, el-header, .message-input-row, .input-message-line,
     .textarea-area, .textarea-inside-icons, el-format-bar { display: flex }
-    el-navigation-panel { flex: 0 0 clamp(265px,32vw,390px) }
+    .home-sidenav { display: flex; width: 100%; position: relative }
+    .panel-container {
+      position: relative; flex: 1 0 var(--width); overflow: hidden;
+      width: var(--width); min-width: var(--minWidth); max-width: var(--maxWidth);
+      border-right: 1px solid; container: panel-container / inline-size;
+    }
+    .panel-container.fullscreen { position: absolute; inset: 0; --minWidth: 100%; --maxWidth: 100%; --width: 100% }
+    .panel-container > * { min-width: var(--minWidth) }
+    .panel-container .panel-resizer { min-width: unset; position: absolute; inset: 0 0 0 auto; width: 5px; z-index: 10 }
+    el-navigation-panel { width: 100%; height: 100%; overflow: hidden }
     .navigation-left-side { width: var(--left-side-width,96px) }
     .navigation-right-side { width: calc(100% - var(--left-side-width,96px)) }
     .rooms, app-rooms-virtuallist, el-chat, .content, el-chat-messages-feed, .message-form-container,
     .message-input { display: flex; flex-direction: column; min-height: 0 }
-    .rooms, app-rooms-virtuallist, el-chat, .content, el-chat-messages-feed, .scroll-container,
+    .rooms { width: 100%; overflow: hidden }
+    app-topics-virtuallist { flex: 0 0 calc(100% - 75px) }
+    app-rooms-virtuallist, el-chat, .content, el-chat-messages-feed, .scroll-container,
     .message-input, .textarea-area, el-simple-filter { flex: 1 }
     el-header, el-chat-header { flex: none; height: 64px }
     el-header input { width: 100% }
     app-rooms-virtuallist, .chat-list, .virtual-inner { position: relative }
+    app-rooms-virtuallist { container: chatlist / inline-size }
     .chat-list { flex: 1; contain: strict; overflow: auto }
     .cdk-virtual-scroll-content-wrapper { position: absolute; inset: 0 0 auto; contain: content }
     .overlay-scrollbar { position: absolute; top: 4px; bottom: 4px; width: 6px; right: 4px }
     .overlay-scrollbar-thumb { height: 40px }
-    el-chat-card { display: block; height: 64px }
+    el-chat-card { display: block; height: 64px; container: chatcard / inline-size }
+    .chat { position: relative; display: flex; align-items: center; height: 64px }
+    .room-avatar { width: 40px; min-width: 40px; height: 40px; border-radius: 50%; background: #5377be; margin-right: 12px }
+    .chat .info { flex: 1; overflow: hidden }
     .scroll-container { overflow: auto }
     .virtual-inner { overflow: clip }
     .msg-wrap { position: absolute; inset: 0 0 auto }
@@ -76,6 +98,9 @@
     .textarea-area { position: relative; padding: 5px 12px; border: 1px solid }
     .chat-textarea { resize: none; margin-right: -80px; padding-right: 64px }
   </style>
+  <el-overflow-panel class="home-sidenav" style="--width: 30%; --minWidth: 395px; --maxWidth: 50%">
+  <div class="panel-container left">
+  <div class="panel-resizer left"></div>
   <el-navigation-panel>
     <div class="navigation-left-side">
       <el-folders-list><div class="folders-list">
@@ -88,13 +113,17 @@
       <app-rooms-virtuallist>
         <cdk-virtual-scroll-viewport class="chat-list" appOverflowScroll>
           <div class="cdk-virtual-scroll-content-wrapper">
-            <el-chat-card class="active-room"><div class="chat"><span class="name-text">Чат 0</span></div></el-chat-card>
+            <el-chat-card class="active-room"><div class="chat">
+              <span class="room-avatar"></span>
+              <div class="info"><span class="name-text">Чат 0</span></div>
+            </div></el-chat-card>
           </div>
         </cdk-virtual-scroll-viewport>
         <div class="overlay-scrollbar"><div class="overlay-scrollbar-thumb"></div></div>
       </app-rooms-virtuallist>
     </div></div>
   </el-navigation-panel>
+  </div>
   <el-chat>
     <el-chat-header>Чат 0</el-chat-header>
     <div class="content">
@@ -127,6 +156,7 @@
       </div></el-chat-textarea>
     </div>
   </el-chat>
+  </el-overflow-panel>
 </template>
 <script type="module">
 const scope = document.querySelector('el-main').attachShadow({ mode: 'open' })
@@ -136,6 +166,23 @@ const outer = selector => document.querySelector(selector)
 const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 function check(ok, label) {
   if (!ok) throw new Error(label)
+}
+
+const logout = outer('#logout-dialog')
+outer('app-contact-avatar').onclick = () => requestAnimationFrame(() => {
+  if (logout.open || outer('app-user-profile')) return
+  const profile = document.createElement('app-user-profile')
+  profile.innerHTML = '<div class="logout-menu-item">Выйти</div>'
+  profile.firstElementChild.onclick = () => {
+    profile.remove()
+    logout.showModal()
+  }
+  document.body.append(profile)
+})
+outer('#cancel-logout').onclick = () => logout.close()
+outer('#accept-logout').onclick = () => {
+  logout.close()
+  if (location.origin === 'https://example.test') location.assign('/auth/')
 }
 
 function checkMenu() {
@@ -152,6 +199,10 @@ function checkMenu() {
     document.elementFromPoint(innerWidth - 2, innerHeight / 2) === scrim, 'Drawer does not overlay the list')
   check(outer('.mac-preferences')?.offsetWidth && outer('[text=Settings] button').dataset.macCaption === 'Настройки Nova',
     'App and Nova settings must remain distinct')
+  check(outer('.mac-logout')?.offsetWidth && outer('.mac-logout').textContent === 'Выйти из аккаунта',
+    'Missing logout action in the drawer')
+  outer('.mac-logout').click()
+  check(!logout.open && !outer('app-user-profile'), 'Synthetic page click requested logout')
   check(outer('.mac-folders [aria-current]')?.textContent === 'Все чаты' &&
     outer('.mac-folders small')?.textContent === '3', 'Folder selection or counter missing')
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -167,6 +218,39 @@ function checkMenu() {
   menu.click()
   scrim.click()
   check(closed(), 'Outside click did not close drawer')
+}
+
+function checkCollapsedRooms() {
+  const split = node('.home-sidenav')
+  const panel = node('.panel-container')
+  const initial = split.style.cssText
+  const normal = panel.offsetWidth
+  const compact = document.createElement('div')
+  compact.className = 'compact-exit'
+  node('el-header').append(compact)
+  const topics = document.createElement('app-topics-virtuallist')
+  try {
+    // Same state as Nova saves after dragging the divider to the left.
+    split.style.cssText = '--width: 0%; --minWidth: 168px; --maxWidth: 168px'
+    check(panel.offsetWidth === 72 && node('el-chat').offsetLeft === 72, 'Avatar rail is ' + panel.offsetWidth + 'px')
+    for (const selector of ['.mac-menu', '.room-avatar']) {
+      const rect = node(selector).getBoundingClientRect()
+      check(rect.width === 40 && Math.abs(rect.left + rect.width / 2 - 36) <= 1, selector + ' off center')
+    }
+    check(scope.elementFromPoint(70, 30) === node('.panel-resizer'), 'Cannot drag the collapsed divider')
+    node('.navigation-right-side').append(topics)
+    check(topics.clientWidth >= 240 && node('.rooms').offsetWidth === 75, 'Group topics clipped')
+    topics.remove()
+    check(panel.offsetWidth === 72, 'Did not collapse after leaving topics')
+    panel.classList.add('fullscreen')
+    check(panel.offsetWidth === split.offsetWidth, 'Fullscreen list clipped')
+  } finally {
+    panel.classList.remove('fullscreen')
+    topics.remove()
+    compact.remove()
+    split.style.cssText = initial
+  }
+  check(panel.offsetWidth === normal && normal >= 395, 'Expanded list width changed')
 }
 
 function checkComposer() {
@@ -370,6 +454,7 @@ window.checkConversation = async function () {
     input.setSelectionRange(1, 5)
     send.disabled = true
     checkMenu()
+    checkCollapsedRooms()
     await checkRooms()
     await checkHistory()
     checkComposer()

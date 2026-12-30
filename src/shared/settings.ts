@@ -30,6 +30,7 @@ export interface SettingsState {
   settings: Settings
   page: SettingsPage
   notificationsSupported: boolean
+  chooseServer?: boolean
 }
 
 export const defaults: Settings = {
