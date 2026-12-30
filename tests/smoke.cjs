@@ -20,9 +20,11 @@ globalThis.fetch = async url => {
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'elphgram-smoke-'))
 app.setPath('userData', profile)
 app.setPath('sessionData', profile)
-// Only map test windows on a dedicated virtual display. Hidden windows on
-// Linux can be limited to a single animation frame per second.
-const virtualDisplay = process.platform === 'linux' && process.env.ELPHGRAM_TEST_DISPLAY === 'virtual'
+// Hidden Chromium windows on Windows and Linux can run at 1 fps, longer than
+// the 250 ms scroll gesture. Only show windows on an explicitly selected test display.
+const virtualDisplay =
+  (process.platform === 'linux' || process.platform === 'win32') &&
+  process.env.ELPHGRAM_TEST_DISPLAY === 'virtual'
 if (process.platform === 'darwin') app.setActivationPolicy('prohibited')
 let createdWindows = 0
 app.on('browser-window-created', (_event, win) => {
