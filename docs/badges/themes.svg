@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="22" viewBox="0 0 180 22" role="img" aria-label="Оформление · 4 темы">
+  <title>Оформление · 4 темы</title>
+  <rect width="180" height="22" rx="5" fill="#243446"/>
+  <path d="M117 0h58q5 0 5 5v12q0 5-5 5H117z" fill="#7be7c4"/>
+  <path d="M21.5 13a9.5 9.5 0 1 1-10.5-10.5 9 9 0 0 0 10.5 10.5Z" transform="translate(6 4) scale(.5833)" stroke="#7be7c4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="700" text-anchor="middle">
+    <text x="68.5" y="15" fill="#eff7ff">Оформление</text>
+    <text x="148.5" y="15" fill="#092131">4 темы</text>
+  </g>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="199" height="22" viewBox="0 0 199 22" role="img" aria-label="Уведомления · 3 режима">
+  <title>Уведомления · 3 режима</title>
+  <rect width="199" height="22" rx="5" fill="#243446"/>
+  <path d="M119 0h75q5 0 5 5v12q0 5-5 5H119z" fill="#c7bdff"/>
+  <path d="M4 17q2-3 2-8a6 6 0 1 1 12 0q0 5 2 8ZM10 20q2 3 4 0M12 2V1" transform="translate(6 4) scale(.5833)" stroke="#c7bdff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="700" text-anchor="middle">
+    <text x="69.5" y="15" fill="#eff7ff">Уведомления</text>
+    <text x="159" y="15" fill="#092131">3 режима</text>
+  </g>
+</svg>

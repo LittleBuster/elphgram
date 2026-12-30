@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="142" height="22" viewBox="0 0 142 22" role="img" aria-label="Сервер · HTTPS">
+  <title>Сервер · HTTPS</title>
+  <rect width="142" height="22" rx="5" fill="#243446"/>
+  <path d="M82 0h55q5 0 5 5v12q0 5-5 5H82z" fill="#82dbff"/>
+  <path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3" transform="translate(6 4) scale(.5833)" stroke="#82dbff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="700" text-anchor="middle">
+    <text x="51" y="15" fill="#eff7ff">Сервер</text>
+    <text x="112" y="15" fill="#092131">HTTPS</text>
+  </g>
+</svg>
