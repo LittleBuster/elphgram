@@ -168,6 +168,35 @@ function check(ok, label) {
   if (!ok) throw new Error(label)
 }
 
+async function waitFor(condition, label) {
+  const deadline = performance.now() + 5000
+  while (!condition()) {
+    check(performance.now() < deadline, label)
+    await new Promise(resolve => setTimeout(resolve, 25))
+  }
+}
+
+async function checkLateHost() {
+  const delayed = document.createElement('el-main')
+  const ready = tree => tree.querySelectorAll('button.mac-menu').length === 1 &&
+    tree.querySelectorAll('button.mac-format-toggle').length === 1 &&
+    tree.querySelectorAll('style[data-elph-mac]').length === 1 &&
+    document.querySelectorAll('.mac-scrim').length === 1
+  await waitFor(() => ready(scope), 'Initial chat did not mount')
+  scope.host.replaceWith(delayed)
+  try {
+    await waitFor(() => !outer('.mac-scrim'), 'Old chat controls survived replacement')
+    // Slow Nova startup can attach a shadow root long after the host appears.
+    await new Promise(resolve => setTimeout(resolve, 4000))
+    const tree = delayed.attachShadow({ mode: 'open' })
+    tree.append(outer('#chat').content.cloneNode(true))
+    await waitFor(() => ready(tree), 'Late shadow root did not mount')
+  } finally {
+    delayed.replaceWith(scope.host)
+  }
+  await waitFor(() => ready(scope), 'Restored chat missing controls or contains duplicates')
+}
+
 const logout = outer('#logout-dialog')
 outer('app-contact-avatar').onclick = () => setTimeout(() => {
   if (logout.open || outer('app-user-profile')) return
@@ -185,7 +214,16 @@ outer('#accept-logout').onclick = () => {
   if (location.origin === 'https://example.test') location.assign('/auth/')
 }
 
-function checkMenu() {
+window.checkLogoutKeys = () => {
+  check(logout.open, 'Missing logout confirmation')
+  for (const init of [{ key: 'Tab' }, { key: 'Tab', shiftKey: true }, { key: 'Escape' }]) {
+    const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true, composed: true })
+    check(outer('#cancel-logout').dispatchEvent(event), 'Drawer intercepted ' + init.key + ' in confirmation')
+  }
+  return 'ok'
+}
+
+async function checkMenu() {
   const menu = node('.mac-menu')
   const scrim = outer('.mac-scrim')
   const closed = () => menu.getAttribute('aria-expanded') === 'false' && scrim.hidden
@@ -205,6 +243,26 @@ function checkMenu() {
   check(!logout.open && !outer('app-user-profile'), 'Synthetic page click requested logout')
   check(outer('.mac-folders [aria-current]')?.textContent === 'Все чаты' &&
     outer('.mac-folders small')?.textContent === '3', 'Folder selection or counter missing')
+  const shortcuts = outer('.mac-folders')
+  const groups = shortcuts.children[1]
+  const counter = node('.folders-list el-unread-counter-badge')
+  groups.focus()
+  counter.textContent = '8'
+  await waitFor(() => shortcuts.querySelector('small')?.textContent === '8', 'Stale folder count')
+  check(document.activeElement === groups, 'Folder focus lost on counter update')
+  shortcuts.setAttribute('data-mac-icons', '')
+  check(!groups.querySelector('span').offsetWidth && groups.querySelector('small').offsetWidth,
+    'Icon-only folders must keep unread counts')
+  shortcuts.removeAttribute('data-mac-icons')
+  counter.textContent = '3'
+
+  // The native profile path opens a dialog outside the still-open drawer.
+  outer('.mac-profile').click()
+  await waitFor(() => outer('.logout-menu-item'), 'Profile menu did not open')
+  outer('.logout-menu-item').click()
+  window.checkLogoutKeys()
+  check(!closed(), 'Drawer closed behind the modal')
+  outer('#cancel-logout').click()
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   check(closed() && scope.activeElement === menu, 'Escape must close drawer and restore focus')
   menu.click()
@@ -423,13 +481,32 @@ async function checkHistory() {
     render()
     await frame()
     check(Math.abs(screenY() - y) <= 1, 'Late media shrink moved the feed')
+    // Equal and opposite height changes only move the visible rows' transforms.
+    const height = inner.offsetHeight
+    wheel(-8)
+    media.style.height = '60px'
+    rows.at(-1).style.paddingBottom = '12px'
+    render()
+    check(inner.offsetHeight === height, 'Expected a constant virtual height')
+    await frame()
+    check(Math.abs(screenY() - y) <= 1, 'Opposite row resizes moved the feed')
     wheel(20)
     const before = list.scrollTop
-    media.style.height = '79px'
+    media.style.height = '67px'
     render()
     list.scrollTop += 7 + 20
     await frame()
     check(list.scrollTop === before + 27, 'Feed direction change blocked')
+    // Nova can reuse a viewport for another chat before the scheduled frame.
+    wheel(-8)
+    media.style.height = '55px'
+    render()
+    const next = inner.cloneNode(true)
+    inner.replaceWith(next)
+    list.scrollTop = 320
+    await frame()
+    check(list.scrollTop === 320, 'Previous chat changed the new feed position')
+    next.replaceWith(inner)
   } finally {
     wheel(1)
     list.scrollTop = 0
@@ -439,6 +516,7 @@ async function checkHistory() {
 }
 
 window.checkConversation = async function () {
+  await checkLateHost()
   await frame()
   check(scope.host.getAttribute('puitheme') === 'dark' &&
     getComputedStyle(node('.active-room')).backgroundColor === 'rgb(44, 64, 91)' &&
@@ -453,7 +531,7 @@ window.checkConversation = async function () {
     input.value = 'Черновик'
     input.setSelectionRange(1, 5)
     send.disabled = true
-    checkMenu()
+    await checkMenu()
     checkCollapsedRooms()
     await checkRooms()
     await checkHistory()

@@ -10,12 +10,16 @@
   html[data-mac-theme="mint"] body app-root > .app-splash {
     background: #0d1719 !important;
   }
-  app-root > .app-splash .app-splash__logo { display: none !important; }
+  app-root > .app-splash .app-splash__logo {
+    display: none !important;
+  }
   app-root > .app-splash .app-splash__spinner {
     width: 22px;
     height: 22px;
     border: 2px solid #8794a52e;
     border-top-color: var(--pui-color-text-brand, #88bcff);
   }
-  app-root > .app-splash .app-splash__error { color: #edf2fb !important; }
+  app-root > .app-splash .app-splash__error {
+    color: #edf2fb !important;
+  }
 }

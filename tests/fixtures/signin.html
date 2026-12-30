@@ -39,5 +39,27 @@
       <footer class="login-block__footer"></footer>
     </div>
   </div>
+  <script>
+    window.checkSignin = async () => {
+      const wrapper = document.querySelector('.login-block__form-wrapper')
+      const form = wrapper.querySelector('form')
+      const ready = () => {
+        const button = wrapper.querySelector('.elphgram-server')
+        if (document.querySelectorAll('.elphgram-signin').length !== 1 || !button?.checkVisibility() ||
+            button.form || button.querySelector('span').textContent !== location.origin) {
+          throw new Error('Missing or duplicate server picker after sign-in form replacement')
+        }
+      }
+      wrapper.replaceChildren()
+      await new Promise(resolve => setTimeout(resolve, 0))
+      wrapper.append(form.cloneNode(true))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      ready()
+      wrapper.replaceChildren(form)
+      await new Promise(resolve => setTimeout(resolve, 0))
+      ready()
+      return 'ok'
+    }
+  </script>
 </body>
 </html>

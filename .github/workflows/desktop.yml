@@ -1,22 +1,73 @@
 name: Desktop
 on:
   push:
-    branches: [develop]
-  pull_request:
-  workflow_dispatch:
+    branches: [main]
 
 permissions:
   contents: read
 
+# Serialize merges so each version includes the preceding release tag.
+concurrency:
+  group: desktop-release
+  queue: max
+
 jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && !github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # A merge commit has two parents. For squash/rebase require a merged PR
+          # whose result is this exact main revision. Direct commits skip all builds.
+          if ! git rev-parse --verify -q HEAD^2 >/dev/null; then
+            # The PR association can lag behind the push event.
+            for delay in 0 3 7; do
+              sleep "$delay"
+              merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+                jq -r --arg sha "$GITHUB_SHA" 'any(.[]; .base.ref == "main" and .merged_at != null and .merge_commit_sha == $sha)')
+              if [[ "$merged" == true ]]; then break; fi
+            done
+            if [[ "$merged" != true ]]; then
+              echo 'No merge into main. Skipping desktop builds.'
+              exit 0
+            fi
+          fi
+          version=$(node scripts/release.ts version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   desktop:
+    needs: plan
+    if: needs.plan.outputs.version != ''
     name: Electron on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-24.04]
+        include:
+          - { os: macos-latest, targets: '--mac --arm64 --x64' }
+          - { os: windows-latest, targets: '--win --x64' }
+          - { os: ubuntu-24.04, targets: '--linux --x64' }
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -26,6 +77,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check TypeScript, JavaScript and CSS style
+        if: runner.os == 'Linux'
+        run: npm run lint
+      - name: Set the installer and application version
+        shell: bash
+        run: npm version "$VERSION" --no-git-tag-version --ignore-scripts --allow-same-version
       - name: Run unit and Electron tests
         if: runner.os != 'Linux'
         run: npm test
@@ -38,20 +95,64 @@ jobs:
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           xvfb-run -a env ELPHGRAM_TEST_DISPLAY=virtual npm test
-      - name: Verify packaging
-        run: npm run pack
-      - name: Build installers on manual runs
-        if: github.event_name == 'workflow_dispatch'
-        run: npm run dist
+      - name: Install bsdtar for Arch Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools
+      - name: Build installers
+        run: npm run dist -- ${{ matrix.targets }}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: github.event_name == 'workflow_dispatch'
         with:
-          name: elphgram-${{ matrix.os }}
+          name: elphgram-${{ env.VERSION }}-${{ matrix.os }}
           retention-days: 7
           if-no-files-found: error
+          compression-level: 0
+          overwrite: true
           path: |
             release/*.dmg
             release/*.exe
             release/*.deb
             release/*.AppImage
             release/*.pacman
+
+  release:
+    needs: [plan, desktop]
+    if: needs.plan.outputs.version != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Verify all six installers from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --pattern "elphgram-$VERSION-*" --dir artifacts
+          mkdir packages
+          mv artifacts/*/* packages/
+          node scripts/release.ts assets "$VERSION" packages
+          (cd packages && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: SHA256SUMS-${{ env.VERSION }}
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+          path: packages/SHA256SUMS
+      - name: Publish verified release for this merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish.sh

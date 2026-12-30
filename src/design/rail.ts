@@ -1,30 +1,63 @@
+/**
+ * @file rail.ts
+ * @brief Управляет выдвижным меню, папками и переходами к функциям Nova.
+ */
 import type { ChatLayout } from '../shared/settings'
+import { hasModal } from './logout'
 
+/**
+ * @brief Распознаёт команду поиска независимо от раскладки клавиатуры.
+ * @param event Нажатие клавиши в окне приложения.
+ * @returns true для Ctrl+K или ⌘K без дополнительных модификаторов.
+ */
 export function isSearchShortcut(event: KeyboardEvent) {
   return event.code === 'KeyK' && event.metaKey !== event.ctrlKey && !event.altKey && !event.shiftKey
 }
 
+/** @brief Элементы, созданные клиентом поверх навигации Nova. */
 type Controls = {
+  /** Открывает меню из заголовка списка чатов. */
   menu: HTMLButtonElement
+  /** Закрывает меню при щелчке за его пределами. */
   backdrop: HTMLDivElement
+  /** Содержит кнопки папок в порядке Nova. */
   shortcuts: HTMLElement
+  /** Открывает штатное меню профиля. */
   profile: HTMLButtonElement
+  /** Закрывает панель и возвращает фокус. */
   dismiss: HTMLButtonElement
+  /** Открывает настройки приложения. */
   settings: HTMLButtonElement
+  /** Запрашивает подтверждение выхода в Nova. */
   logout: HTMLButtonElement
 }
 
-export function createRail(root: HTMLElement, openSettings: () => void, requestLogout: () => void) {
-  // The trigger is in the chat's shadow tree. Keep the actual Nova profile
-  // and service controls in the outer document so their popovers still work.
+/**
+ * @brief Связывает кнопку в теневом дереве чата с меню во внешнем документе.
+ * @param root Корень документа клиента.
+ * @param openSettings Вызывает окно параметров приложения.
+ * @param requestLogout Запрашивает подтверждение выхода через Nova.
+ * @param signal Завершает наблюдение при смене маршрута.
+ * @returns Функция обновления меню при изменении настроек или разметки.
+ */
+export function createRail(
+  root: HTMLElement,
+  openSettings: () => void,
+  requestLogout: () => void,
+  signal: AbortSignal
+) {
   let host: HTMLElement | null = null
   let sidebar: HTMLElement | null = null
   let folders: Element | null = null
   let controls: Controls | undefined
   let labels = true
+  const folderButtons = new WeakMap<HTMLElement, HTMLButtonElement>()
   const captions = new Map([
-    ['Messages', 'Сообщения'], ['Calls', 'Звонки'], ['Mini apps', 'Мини-приложения'],
-    ['Settings', 'Настройки Nova'], ['Support', 'Поддержка']
+    ['Messages', 'Сообщения'],
+    ['Calls', 'Звонки'],
+    ['Mini apps', 'Мини-приложения'],
+    ['Settings', 'Настройки Nova'],
+    ['Support', 'Поддержка']
   ])
   const paths = {
     exit: 'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5',
@@ -36,13 +69,23 @@ export function createRail(root: HTMLElement, openSettings: () => void, requestL
     saved: 'M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z',
     meeting: 'M3 7a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM16 10l5-3v10l-5-3',
     folder: 'M3 6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
-    settings: 'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z'
+    settings:
+      'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z'
   }
   const types = new Map<string, keyof typeof paths>([
-    ['Все чаты', 'all'], ['All chats', 'all'], ['Группы', 'group'], ['Groups', 'group'],
-    ['Личные чаты', 'person'], ['Личные', 'person'], ['Personal chats', 'person'],
-    ['Избранное', 'saved'], ['Favorites', 'saved'], ['Новые', 'new'], ['Unread', 'new'],
-    ['Встречи', 'meeting'], ['Meetings', 'meeting']
+    ['Все чаты', 'all'],
+    ['All chats', 'all'],
+    ['Группы', 'group'],
+    ['Groups', 'group'],
+    ['Личные чаты', 'person'],
+    ['Личные', 'person'],
+    ['Personal chats', 'person'],
+    ['Избранное', 'saved'],
+    ['Favorites', 'saved'],
+    ['Новые', 'new'],
+    ['Unread', 'new'],
+    ['Встречи', 'meeting'],
+    ['Meetings', 'meeting']
   ])
 
   function button(className: string, title: string, action: (event: MouseEvent) => void) {
@@ -66,41 +109,72 @@ export function createRail(root: HTMLElement, openSettings: () => void, requestL
     return svg
   }
 
-  // Only mirror folder labels and counters. Nova handles the actual selection.
-  function fillFolders() {
-    if (!controls) return
-    const { shortcuts } = controls
-    const contents = document.createDocumentFragment()
-    for (const item of folders?.querySelectorAll<HTMLElement>('.folder-element:not(.cdk-drag-placeholder)') || []) {
-      const settings = !!item.closest('.folder-element_settings-container')
-      const title = settings ? 'Настроить папки' : item.querySelector('.folder-element__name')?.textContent.trim()
-      if (!title) continue
-      const key = settings ? 'settings' : types.get(title) || 'folder'
-      const row = button('mac-folder', title, () => {
+  /**
+   * @brief Использует исходный узел папки как постоянный ключ кнопки.
+   * @param item Элемент Nova, которому передаётся выбор папки.
+   * @param title Подпись или всплывающая подсказка значка.
+   * @param key Вид значка папки.
+   * @returns Кнопка меню, сохраняющая фокус при изменении счётчика.
+   */
+  function folderButton(item: HTMLElement, title: string, key: keyof typeof paths) {
+    let row = folderButtons.get(item)
+    if (!row) {
+      row = button('mac-folder', title, () => {
         if (!item.isConnected) return fillFolders()
         close(false)
         item.click()
       })
-      if (item.classList.contains('active')) row.setAttribute('aria-current', 'true')
-      const label = document.createElement('span')
-      label.textContent = title
-      row.append(icon(key), label)
-      const counter = item.querySelector('el-unread-counter-badge')?.textContent.trim()
-      if (counter) {
-        const badge = document.createElement('small')
-        badge.textContent = counter
-        row.append(badge)
-      }
-      contents.append(row)
+      row.append(icon(key), document.createElement('span'))
+      folderButtons.set(item, row)
+    } else if (row.title !== title) {
+      row.title = title
+      row.querySelector('svg')?.replaceWith(icon(key))
     }
+    const label = row.querySelector('span')
+    if (label && label.textContent !== title) label.textContent = title
+    if (item.classList.contains('active')) row.setAttribute('aria-current', 'true')
+    else row.removeAttribute('aria-current')
+    const counter = item.querySelector('el-unread-counter-badge')?.textContent.trim()
+    const badge = row.querySelector('small')
+    if (!counter) badge?.remove()
+    else if (badge?.textContent !== counter) {
+      const value = badge ?? document.createElement('small')
+      value.textContent = counter
+      if (!badge) row.append(value)
+    }
+    row.setAttribute('aria-label', counter ? `${title} (${counter})` : title)
+    return row
+  }
+
+  /** @brief Синхронизирует порядок и счётчики папок без пересоздания меню. */
+  function fillFolders() {
+    if (!controls) return
+    const { shortcuts } = controls
+    let index = 0
+    for (const item of folders?.querySelectorAll<HTMLElement>('.folder-element:not(.cdk-drag-placeholder)') ||
+      []) {
+      const settings = !!item.closest('.folder-element_settings-container')
+      const title = settings
+        ? 'Настроить папки'
+        : item.querySelector('.folder-element__name')?.textContent.trim()
+      if (!title) continue
+      const key = settings ? 'settings' : types.get(title) || 'folder'
+      const row = folderButton(item, title, key)
+      const current = shortcuts.children.item(index++)
+      if (current !== row) shortcuts.insertBefore(row, current)
+    }
+    while (shortcuts.children.length > index) shortcuts.lastElementChild?.remove()
     shortcuts.toggleAttribute('data-mac-icons', !labels)
-    shortcuts.replaceChildren(contents)
   }
 
   function isOpen() {
     return !!sidebar?.hasAttribute('data-mac-open')
   }
 
+  /**
+   * @brief Закрывает выдвижное меню.
+   * @param restore Возвращать ли фокус на кнопку открытия.
+   */
   function close(restore = true) {
     sidebar?.removeAttribute('data-mac-open')
     if (!controls) return
@@ -109,6 +183,10 @@ export function createRail(root: HTMLElement, openSettings: () => void, requestL
     if (restore) controls.menu.focus({ preventScroll: true })
   }
 
+  /**
+   * @brief Показывает или скрывает актуальные разделы Nova.
+   * @param event Активация кнопки меню мышью или клавиатурой.
+   */
   function toggle(event: MouseEvent) {
     if (!sidebar || !controls) return
     if (isOpen()) return close()
@@ -126,19 +204,23 @@ export function createRail(root: HTMLElement, openSettings: () => void, requestL
     if (event.detail === 0) dismiss.focus({ preventScroll: true })
   }
 
+  /** @brief Восстанавливает штатную навигацию при отключении оформления. */
   function remove() {
     close(false)
     if (controls) {
       for (const item of Object.values(controls)) item.remove()
       controls = undefined
     }
-    sidebar?.querySelectorAll('[data-mac-caption]').forEach(x => x.removeAttribute('data-mac-caption'))
+    for (const item of sidebar?.querySelectorAll('[data-mac-caption]') ?? []) {
+      item.removeAttribute('data-mac-caption')
+    }
     root.removeAttribute('data-mac-drawer')
     host?.removeAttribute('data-mac-drawer')
     folderChanges.disconnect()
     folders = null
   }
 
+  /** @brief Монтирует меню только при наличии всех штатных узлов навигации. */
   function mount() {
     const panel = host?.shadowRoot?.querySelector('el-navigation-panel')
     const header = panel?.querySelector('.navigation-right-side .rooms el-header')
@@ -148,8 +230,11 @@ export function createRail(root: HTMLElement, openSettings: () => void, requestL
       remove()
       return
     }
-    if (!controls || controls.menu.parentElement !== header ||
-        Object.values(controls).some(item => !item.isConnected)) {
+    if (
+      !controls ||
+      controls.menu.parentElement !== header ||
+      Object.values(controls).some(item => !item.isConnected)
+    ) {
       remove()
       const menu = button('mac-menu', 'Главное меню', toggle)
       menu.setAttribute('aria-expanded', 'false')
@@ -194,8 +279,11 @@ export function createRail(root: HTMLElement, openSettings: () => void, requestL
       folders = next
       if (folders) {
         folderChanges.observe(folders, {
-          subtree: true, childList: true, characterData: true,
-          attributes: true, attributeFilter: ['class']
+          subtree: true,
+          childList: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ['class']
         })
       }
     }
@@ -207,41 +295,75 @@ export function createRail(root: HTMLElement, openSettings: () => void, requestL
   })
   const panelChanges = new MutationObserver(records => {
     if (!controls?.menu.isConnected || (folders && !folders.isConnected)) return mount()
-    if (!folders && records.some(record => Array.from(record.addedNodes).some(node =>
-      node instanceof Element && (node.matches('el-folders-list') || node.querySelector('el-folders-list'))))) {
+    if (
+      !folders &&
+      records.some(record =>
+        Array.from(record.addedNodes).some(
+          node =>
+            node instanceof Element &&
+            (node.matches('el-folders-list') || node.querySelector('el-folders-list'))
+        )
+      )
+    ) {
       mount()
     }
   })
-  document.addEventListener('click', event => {
-    if (isOpen() && event.target instanceof Element && sidebar?.contains(event.target) &&
-        event.target.closest('.sidebar__section-buttons button:not(.mac-preferences, .mac-logout)')) {
-      queueMicrotask(() => close(false))
-    }
-  }, true)
-  document.addEventListener('keydown', event => {
-    if (!sidebar || !isOpen()) return
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      close()
-    } else if (isSearchShortcut(event)) {
-      close(false)
-    } else if (event.key === 'Tab') {
-      const focusable = Array.from(sidebar.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]'))
-        .filter(item => item.getClientRects().length)
-      if (!focusable.length) return
-      const index = focusable.findIndex(element => element === document.activeElement)
-      if (index < 0 || (event.shiftKey ? index === 0 : index === focusable.length - 1)) {
-        event.preventDefault()
-        focusable[event.shiftKey ? focusable.length - 1 : 0].focus()
+  document.addEventListener(
+    'click',
+    event => {
+      if (
+        isOpen() &&
+        event.target instanceof Element &&
+        sidebar?.contains(event.target) &&
+        event.target.closest('.sidebar__section-buttons button:not(.mac-preferences, .mac-logout)')
+      ) {
+        queueMicrotask(() => close(false))
       }
-    }
-  }, true)
+    },
+    { capture: true, signal }
+  )
+  document.addEventListener(
+    'keydown',
+    event => {
+      if (!sidebar || !isOpen() || hasModal() || (host?.shadowRoot && hasModal(host.shadowRoot))) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        close()
+      } else if (isSearchShortcut(event)) {
+        close(false)
+      } else if (event.key === 'Tab') {
+        const focusable = Array.from(
+          sidebar.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]')
+        ).filter(item => item.getClientRects().length)
+        if (!focusable.length) return
+        const active = document.activeElement
+        const index = active instanceof HTMLElement ? focusable.indexOf(active) : -1
+        if (index < 0 || (event.shiftKey ? index === 0 : index === focusable.length - 1)) {
+          event.preventDefault()
+          focusable[event.shiftKey ? focusable.length - 1 : 0].focus()
+        }
+      }
+    },
+    { capture: true, signal }
+  )
+  signal.addEventListener(
+    'abort',
+    () => {
+      panelChanges.disconnect()
+      remove()
+      host = null
+      sidebar = null
+    },
+    { once: true }
+  )
 
   return (preferences: ChatLayout) => {
     const { enabled } = preferences
     labels = preferences.labels
-    const nextSidebar = enabled ? document.querySelector<HTMLElement>('.main__sidebar app-sidebar .sidebar') : null
+    const nextSidebar = enabled
+      ? document.querySelector<HTMLElement>('.main__sidebar app-sidebar .sidebar')
+      : null
     const nextHost = enabled ? document.querySelector<HTMLElement>('app-chat-container el-main') : null
     if (nextHost !== host || nextSidebar !== sidebar) {
       remove()
