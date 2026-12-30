@@ -1,0 +1,22 @@
+PROJECT_NAME           = "Elphgram Nova"
+OUTPUT_DIRECTORY       = docs/api
+OUTPUT_LANGUAGE        = Russian
+INPUT                  = src scripts
+RECURSIVE              = YES
+FILE_PATTERNS          = *.ts *.mjs
+
+# Фильтр отдаёт объявления парсеру IDL. В просмотрщике остаётся исходный TypeScript.
+EXTENSION_MAPPING      = ts=IDL mjs=IDL
+INPUT_FILTER           = "node scripts/doxygen.mjs"
+FILTER_SOURCE_FILES    = NO
+SOURCE_BROWSER         = YES
+EXTRACT_ALL            = NO
+WARN_IF_UNDOCUMENTED   = YES
+EXTRACT_PRIVATE        = YES
+ENABLE_PREPROCESSING   = NO
+GENERATE_HTML          = YES
+GENERATE_XML           = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+QUIET                  = YES
+WARN_AS_ERROR          = FAIL_ON_WARNINGS

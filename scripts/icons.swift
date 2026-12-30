@@ -1,3 +1,7 @@
+/**
+ * @file icons.swift
+ * @brief Создаёт значки приложения из исходного PNG на macOS.
+ */
 // macOS: swift scripts/icons.swift [--icns]
 // Uses the checked-in 1024px master. Keep the original ICNS unless explicitly rebuilt.
 import AppKit
@@ -9,12 +13,21 @@ let png = try Data(contentsOf: assets.appendingPathComponent("icon.png"))
 guard let source = NSBitmapImageRep(data: png)?.cgImage,
       source.width == 1024, source.height == 1024 else { fatalError("Expected 1024x1024 assets/icon.png") }
 
+/**
+ * @param size Длина стороны в пикселях.
+ * @returns Квадратный контекст sRGB с альфа-каналом.
+ */
 func bitmap(_ size: Int) -> CGContext {
     CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
               space: CGColorSpace(name: CGColorSpace.sRGB)!,
               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)!
 }
 
+/**
+ * @param image Исходное изображение значка.
+ * @param size Требуемая длина стороны.
+ * @returns Изображение в формате PNG для соответствующего разрешения.
+ */
 func scaled(_ image: CGImage, _ size: Int) -> Data {
     let context = bitmap(size)
     context.interpolationQuality = .high
@@ -25,6 +38,7 @@ func scaled(_ image: CGImage, _ size: Int) -> Data {
 
 // ICO stores PNG frames with a little-endian directory. A dimension of 0 encodes 256px.
 extension Data {
+    /** @param n Целое число для записи в заголовок ICO в порядке от младшего байта к старшему. */
     mutating func little<T: FixedWidthInteger>(_ n: T) {
         Swift.withUnsafeBytes(of: n.littleEndian) { append(contentsOf: $0) }
     }

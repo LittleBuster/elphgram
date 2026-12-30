@@ -1,7 +1,7 @@
 {
   "name": "elphgram",
   "productName": "Elphgram Nova",
-  "version": "2.0.0-dev.5",
+  "version": "2.0.0-dev.6",
   "description": "Cross-platform desktop client for Elph Nova",
   "author": "LittleBuster",
   "homepage": "https://github.com/LittleBuster/elphgram",
@@ -19,9 +19,13 @@
     "test": "npm run build && node --test tests/*.test.ts && npm run smoke",
     "smoke": "electron tests/smoke.cjs",
     "pack": "npm run build && electron-builder --dir --publish never",
-    "dist": "npm run build && electron-builder --publish never"
+    "dist": "npm run build && electron-builder --publish never",
+    "lint": "biome check --error-on-warnings src scripts tests",
+    "format": "biome check --write src scripts tests",
+    "docs:api": "doxygen Doxyfile"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@types/node": "24.19.5",
     "electron": "45.8.3",
     "electron-builder": "26.18.0",
