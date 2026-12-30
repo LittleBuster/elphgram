@@ -31,7 +31,15 @@ jobs:
         run: npm test
       - name: Run unit and Electron tests on a virtual display
         if: runner.os == 'Linux'
-        run: xvfb-run -a npm test
+        # Use the runner's installed Chrome sandbox for the unpacked dev runtime.
+        # This leaves AppArmor and Electron's renderer sandbox enabled.
+        env:
+          CHROME_DEVEL_SANDBOX: /opt/google/chrome/chrome-sandbox
+        run: |
+          test -u "$CHROME_DEVEL_SANDBOX"
+          node -e "require('electron')"
+          ln -sf "$CHROME_DEVEL_SANDBOX" node_modules/electron/dist/chrome-sandbox
+          xvfb-run -a npm test
       - name: Verify packaging
         run: npm run pack
       - name: Build installers on manual runs
