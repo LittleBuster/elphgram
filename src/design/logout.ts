@@ -11,7 +11,7 @@ function visibleLogout() {
 }
 
 // Open Nova's own confirmation. Only the user decides whether to sign out.
-export function createLogout(report: (opened: boolean) => void) {
+export function createLogout(onUnavailable: () => void) {
   let opening = false
   return async () => {
     if (opening || document.querySelector('dialog[open], [aria-modal="true"]')?.checkVisibility({ checkVisibilityCSS: true })) return
@@ -26,7 +26,7 @@ export function createLogout(report: (opened: boolean) => void) {
           ?.querySelector<HTMLButtonElement>('.mac-menu')
         if (menu?.getAttribute('aria-expanded') === 'false') menu.click()
         const avatar = document.querySelector<HTMLElement>('app-sidebar .sidebar__section-avatar > app-contact-avatar')
-        if (!avatar?.checkVisibility({ checkVisibilityCSS: true })) return report(false)
+        if (!avatar?.checkVisibility({ checkVisibilityCSS: true })) return onUnavailable()
         avatar.scrollIntoView({ block: 'nearest' })
         avatar.click()
         // The dropdown is mounted outside the sidebar and can animate in.
@@ -35,8 +35,7 @@ export function createLogout(report: (opened: boolean) => void) {
           item = visibleLogout()
         }
       }
-      if (!item) return report(false)
-      report(true)
+      if (!item) return onUnavailable()
       item.click()
       document.querySelector<HTMLButtonElement>('app-sidebar [data-mac-open] .mac-dismiss')?.click()
     } finally {

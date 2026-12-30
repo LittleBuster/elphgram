@@ -49,10 +49,10 @@ function show() {
   window.focus()
 }
 
-function openSettings(page: SettingsPage = 'appearance', chooseServer = false) {
+function openSettings(page: SettingsPage = 'appearance') {
   const state = (): SettingsState => ({
     page: settings.server ? page : 'connection',
-    settings, chooseServer, notificationsSupported: Notification.isSupported()
+    settings, notificationsSupported: Notification.isSupported()
   })
   if (panel) {
     panel.webContents.send('settings:update', state())
@@ -167,25 +167,12 @@ function connect() {
   view.ipc.on('nova:connection', event => {
     if (fromNova(event, false)) openSettings('connection')
   })
-  // Only offer the server picker once Elph actually returns to the login
-  // form. Cancellation, redirects and intermediate SSO pages keep the client.
-  // A cancelled dialog may leave the chat open for days. Don't treat a
-  // later, unrelated session expiry as a request to change servers.
-  let pickerDeadline = 0
-  view.ipc.on('nova:logout-dialog', (event, opened: unknown) => {
+  view.ipc.on('nova:logout-unavailable', event => {
     if (!fromNova(event)) return
-    pickerDeadline = opened === true ? Date.now() + 120_000 : 0
-    if (!pickerDeadline) {
-      void dialog.showMessageBox(win, {
-        type: 'info', message: 'Не удалось открыть меню выхода Elph',
-        detail: 'Откройте «Мой профиль» и выберите «Выйти».', buttons: ['Хорошо']
-      })
-    }
-  })
-  view.ipc.on('nova:login-ready', event => {
-    if (Date.now() > pickerDeadline || !fromNova(event, false) || !new URL(view.getURL()).pathname.startsWith('/auth/')) return
-    pickerDeadline = 0
-    openSettings('connection', true)
+    void dialog.showMessageBox(win, {
+      type: 'info', message: 'Не удалось открыть меню выхода Elph',
+      detail: 'Откройте «Мой профиль» и выберите «Выйти».', buttons: ['Хорошо']
+    })
   })
   win.on('page-title-updated', (event, title) => {
     event.preventDefault()

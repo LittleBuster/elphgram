@@ -93,21 +93,18 @@ function render(value: Settings) {
 }
 
 function load(state: SettingsState) {
-  const firstRun = !state.settings.server
-  const welcome = firstRun || state.chooseServer === true
+  const welcome = !state.settings.server
   const page = welcome ? 'connection' : state.page
-  const changeServer = page === 'connection' && !firstRun
+  const changeServer = page === 'connection' && !welcome
   document.body.classList.toggle('welcome', welcome)
   document.title = welcome ? 'Подключение к Elphgram Nova' : 'Настройки Elphgram Nova'
   header.hidden = footer.hidden = welcome
   byId('tray-settings').hidden = welcome
   byId('server-help').hidden = welcome
   byId('connection').setAttribute('role', welcome ? 'region' : 'tabpanel')
-  byId('intro-text').textContent = firstRun
+  byId('intro-text').textContent = welcome
     ? 'Далее вы войдёте в Elph своей организации.'
-    : state.chooseServer
-      ? 'Войдите снова или укажите другой сервер.'
-      : 'Здесь можно изменить сервер вашей организации.'
+    : 'Здесь можно изменить сервер вашей организации.'
 
   // Only an explicit request to change servers discards the edited address.
   if (changeServer || !server.value || server.value === saved.server) {

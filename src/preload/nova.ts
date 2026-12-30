@@ -42,10 +42,10 @@ async function start() {
   })
   const settings: Settings = await ipcRenderer.invoke('nova:read')
   await ready
-  const logout = createLogout(opened => ipcRenderer.send('nova:logout-dialog', opened))
+  const logout = createLogout(() => ipcRenderer.send('nova:logout-unavailable'))
   const refresh = installDesign(settings, () => ipcRenderer.send('nova:open-settings'), logout)
   if (chat) ipcRenderer.on('nova:logout', logout)
-  if (signin) installSignin(() => ipcRenderer.send('nova:connection'), () => ipcRenderer.send('nova:login-ready'))
+  if (signin) installSignin(() => ipcRenderer.send('nova:connection'))
   ipcRenderer.on('nova:update', (_event, value: Settings) => refresh(value))
 }
 
