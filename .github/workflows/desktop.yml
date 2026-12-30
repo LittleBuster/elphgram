@@ -96,6 +96,11 @@ jobs:
       - name: Verify packaging
         if: env.VERSION == ''
         run: npm run pack
+      - name: Install bsdtar for Arch Linux packages
+        if: runner.os == 'Linux' && env.VERSION != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools
       - name: Build installers
         if: env.VERSION != ''
         run: npm run dist -- ${{ matrix.targets }}
