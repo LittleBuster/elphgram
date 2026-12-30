@@ -85,6 +85,8 @@ jobs:
         run: npm version "$VERSION" --no-git-tag-version --ignore-scripts --allow-same-version
       - name: Run unit and Electron tests
         if: runner.os != 'Linux'
+        env:
+          ELPHGRAM_TEST_DISPLAY: ${{ runner.os == 'Windows' && 'virtual' || 'hidden' }}
         run: npm test
       - name: Run unit and Electron tests on a virtual display
         if: runner.os == 'Linux'
