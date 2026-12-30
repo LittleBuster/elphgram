@@ -35,7 +35,7 @@ test('an untagged ancestor of a stable release cannot become a newer release', (
   assert.equal(nextVersion('2.0.0', tags, [], ['v2.0.6-rc.2']), '2.0.6')
 })
 
-test('a dry build of develop still works after a release on main', t => {
+test('version CLI recognizes the existing tag, a stale commit and the next release', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'elphgram-history-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const git = (...args: string[]) => execFileSync('git', [
@@ -46,11 +46,13 @@ test('a dry build of develop still works after a release on main', t => {
   git('commit', '--allow-empty', '-m', 'develop')
   git('commit', '--allow-empty', '-m', 'release')
   git('tag', 'v99.8.7')
-  git('checkout', '--quiet', '--detach', 'HEAD^')
   const script = fileURLToPath(new URL('../scripts/release.ts', import.meta.url))
-  const run = (mode: string) => execFileSync(process.execPath, [script, mode], { cwd, encoding: 'utf8', stdio: 'pipe' })
-  assert.equal(run('preview').trim(), '99.8.8')
-  assert.throws(() => run('version'), /predates released commit v99\.8\.7/)
+  const run = () => execFileSync(process.execPath, [script, 'version'], { cwd, encoding: 'utf8', stdio: 'pipe' }).trim()
+  assert.equal(run(), '99.8.7')
+  git('commit', '--allow-empty', '-m', 'next merge')
+  assert.equal(run(), '99.8.8')
+  git('checkout', '--quiet', '--detach', 'HEAD~2')
+  assert.throws(run, /predates released commit v99\.8\.7/)
 })
 
 const version = '2.0.7'

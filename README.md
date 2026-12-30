@@ -1,7 +1,7 @@
 # ![Elphgram Nova — настольный клиент для чатов, звонков и уведомлений](docs/images/elphgram.png)
 
 <p align="center">
-  <a href="https://github.com/LittleBuster/elphgram/actions/workflows/desktop.yml"><img src="https://github.com/LittleBuster/elphgram/actions/workflows/desktop.yml/badge.svg?branch=develop" alt="Проверка и сборка для трёх платформ в develop"></a>
+  <a href="https://github.com/LittleBuster/elphgram/actions/workflows/desktop.yml?query=branch%3Amain"><img src="https://github.com/LittleBuster/elphgram/actions/workflows/desktop.yml/badge.svg?branch=main" alt="Сборка и выпуск для трёх платформ после слияния в main"></a>
   <a href="#быстрый-старт"><img src="docs/badges/server.svg" alt="Подключение к серверу по HTTPS"></a>
   <a href="#оформление"><img src="docs/badges/themes.svg" alt="Оформление · 4 темы"></a>
   <a href="#уведомления"><img src="docs/badges/alerts.svg" alt="Уведомления · 3 режима предпросмотра"></a>
@@ -196,13 +196,13 @@ npm start
 
 ### Автоматические сборки и релизы
 
-[Desktop в GitHub Actions](https://github.com/LittleBuster/elphgram/actions/workflows/desktop.yml) проверяет TypeScript, тестирует приложение и собирает его на macOS, Windows и Ubuntu. Рабочая ветка — `develop`. Для выпуска объедините pull request с `main`. Обычная проверка pull request и отправка изменений в `develop` ничего не публикуют.
+[Desktop в GitHub Actions](https://github.com/LittleBuster/elphgram/actions/workflows/desktop.yml) запускает тесты, сборку и выпуск **только после слияния в `main`**. Поддерживаются обычное слияние, Squash and merge и Rebase and merge. Пуши в `develop`, открытие и обновление pull request не запускают workflow. При прямом коммите в `main` выполняется только проверка наличия слияния.
 
 1. [Сценарий сборки](.github/workflows/desktop.yml) ставит слияния в очередь. [Расчёт версии](scripts/release.ts) берёт наибольший стабильный тег `vX.Y.Z` и увеличивает последнее число. Базовая версия из `package.json` задаёт нижнюю границу. Например, `2.0.0-dev.5` даёт первый выпуск `v2.0.0`, затем `v2.0.1`. Для новой ветки версий достаточно поднять базу до `2.1.0` или `3.0.0`.
 2. Все платформы получают одну версию до начала сборки. Изменения `package.json` и `package-lock.json` остаются в рабочем каталоге CI. Номер опубликованной версии хранится в теге и в самом приложении.
 3. После успешных тестов и сборок CI проверяет имена и наличие всех шести пакетов, формирует `SHA256SUMS` и загружает файлы в черновик релиза. [Скрипт публикации](scripts/publish.sh) сверяет контрольные суммы с GitHub и только затем публикует выпуск с описанием изменений. Тег указывает на коммит слияния. Повторный запуск для опубликованного коммита не создаёт вторую версию.
 
-Для проверки без публикации выберите **Desktop → Run workflow** и ветку `develop`. Установщики и `SHA256SUMS` доступны в **Artifacts** выбранного запуска семь дней. Такой запуск не создаёт тег и не меняет последний стабильный выпуск.
+В `develop` проверяйте изменения локально командами `npm test` и `npm run pack`. Установщики и `SHA256SUMS` доступны в GitHub Releases и семь дней в **Artifacts** соответствующего запуска.
 
 ## Устройство клиента
 
